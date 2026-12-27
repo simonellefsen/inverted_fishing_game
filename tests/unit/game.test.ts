@@ -1,0 +1,123 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Game, diveTime, flightTime, landingTime, readLog, swimmers } from '../../src/game.ts'
+
+function cast(power = 0.75, game = new Game()) {
+  game.press()
+  assert.equal(game.stage, 'power')
+  game.tick(power / 0.82)
+  game.release()
+  assert.equal(game.stage, 'flight')
+  game.tick(flightTime)
+  assert.equal(game.stage, 'sink')
+  return game
+}
+function bite(power?: number, game?: Game) {
+  const g = cast(power, game)
+  g.tick(diveTime)
+  assert.equal(g.stage, 'bite')
+  return g
+}
+function land(g: Game, dt = 1 / 60) {
+  g.press()
+  for (let i = 0; i < 12 / dt && g.stage === 'reel'; i++) {
+    if (g.fighting || g.tension > 0.66) g.release()
+    else if (g.tension < 0.3) g.press()
+    g.tick(dt)
+  }
+  assert.equal(g.stage, 'land')
+  const count = g.log.length
+  g.tick(landingTime)
+  g.tick(4)
+  assert.equal(g.stage, 'caught')
+  assert.equal(g.log.length, count + 1)
+  assert.deepEqual(g.log.at(-1), g.catch)
+}
+test('charging bounces at the limit and duplicate presses do not restart it', () => {
+  const g = new Game()
+  g.press()
+  g.tick(1 / 0.82)
+  assert.ok(Math.abs(g.distance - 15) < 1e-10)
+  g.press()
+  g.tick(0.5 / 0.82)
+  assert.ok(Math.abs(g.power - 0.5) < 1e-10)
+  g.interrupt()
+  assert.equal(g.stage, 'ready')
+  g.release()
+  assert.equal(g.distance, 4)
+})
+test('early and late strikes lose the catch without recording it', () => {
+  const g = cast()
+  g.press() // Ignore the initial splash.
+  assert.equal(g.stage, 'sink')
+  g.tick(2)
+  g.press()
+  assert.equal(g.loss, 'Too soon!')
+  assert.equal(g.stage, 'lost')
+  g.press()
+  bite(0.7, g)
+  g.tick(g.biteWindow)
+  assert.equal(g.loss, 'Got away!')
+  assert.equal(g.stage, 'lost')
+  assert.deepEqual(g.log, [])
+})
+test('a perfect cast has a longer window and a heavier catch', () => {
+  const near = bite(0.67),
+    perfect = bite(0.75),
+    far = bite(0.9)
+  assert.ok(perfect.biteWindow > near.biteWindow)
+  assert.ok(perfect.catch.mass > far.catch.mass)
+  assert.equal(near.catch.id, perfect.catch.id)
+  assert.equal(far.catch.id, perfect.catch.id)
+})
+test('continuous pressure snaps the line', () => {
+  const g = bite()
+  g.press()
+  for (let i = 0; i < 60; i++) g.tick(0.05)
+  assert.equal(g.stage, 'lost')
+  assert.equal(g.loss, 'Line snapped!')
+  assert.equal(g.log.length, 0)
+})
+test('too much slack gives the swimmer time to escape', () => {
+  const g = bite()
+  g.press()
+  g.tick(0.23)
+  g.release()
+  for (let i = 0; i < 48; i++) g.tick(0.1)
+  assert.equal(g.stage, 'lost')
+  assert.equal(g.loss, 'Got away!')
+  assert.equal(g.log.length, 0)
+})
+test('pausing stops the countdown and releases the reel', () => {
+  const g = bite()
+  g.paused = true
+  g.press()
+  g.tick(99)
+  assert.equal(g.stage, 'bite')
+  assert.equal(g.elapsed, 0)
+  g.paused = false
+  g.press()
+  assert.equal(g.stage, 'reel')
+  g.interrupt()
+  assert.equal(g.held, false)
+  g.tick(0.1)
+  assert.ok(g.tension < 0.19)
+})
+test('all six swimmers can be logged and recovered at different frame rates', () => {
+  for (const dt of [1 / 120, 1 / 30, 0.1]) {
+    let g = new Game()
+    for (const power of [0, 0.45, 0.78, 0.27, 0.54, 1]) {
+      land(bite(power, g), dt)
+      g.press()
+      assert.equal(g.stage, 'ready')
+      assert.equal(g.tension, 0)
+      assert.equal(g.progress, 0)
+      g = new Game(readLog(JSON.stringify(g.log)))
+    }
+    assert.equal(new Set(g.log.map((c) => c.id)).size, swimmers.length)
+  }
+})
+test('invalid saved records cannot break the log', () => {
+  for (const input of [null, '', '{', '{}', '[null,{"id":-1},{"id":0,"mass":78}]'])
+    assert.deepEqual(readLog(input), [])
+})

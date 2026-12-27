@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#163849" />
+    <meta
+      name="description"
+      content="A sunny day at the lake. A hungry fish on the dock. A little 3D fishing game with the roles reversed."
+    />
+    <title>Fishing Inversion</title>
+  </head>
+  <body>
+    <main id="game">
+      <div id="view" aria-hidden="true"></div>
+      <div id="shade"></div>
+      <h1 aria-label="Fishing Inversion">
+        <svg viewBox="0 0 310 160" aria-hidden="true">
+          <defs>
+            <linearGradient id="warm" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#fff092" />
+              <stop offset="52%" stop-color="#ffce46" />
+              <stop offset="100%" stop-color="#ff9a19" />
+            </linearGradient>
+            <g id="title">
+              <text
+                x="21"
+                y="85"
+                font-size="81"
+                letter-spacing="-2.6"
+                textLength="261"
+                lengthAdjust="spacingAndGlyphs"
+              >
+                FISHING
+              </text>
+              <text
+                x="30"
+                y="135"
+                font-size="55"
+                letter-spacing="-.8"
+                textLength="248"
+                lengthAdjust="spacingAndGlyphs"
+              >
+                INVERSION
+              </text>
+            </g>
+          </defs>
+          <g
+            transform="rotate(-5 155 83) skewX(-5) translate(7 0)"
+            stroke-linejoin="round"
+            style="paint-order: stroke"
+          >
+            <use href="#title" stroke="#132e40" stroke-width="16" transform="translate(0 5)" />
+            <use href="#title" stroke="#16354a" stroke-width="14" />
+            <use href="#title" fill="#498699" transform="translate(0 3)" />
+            <use href="#title" fill="#fff9df" />
+            <text
+              x="21"
+              y="85"
+              font-size="81"
+              letter-spacing="-2.6"
+              textLength="261"
+              lengthAdjust="spacingAndGlyphs"
+              fill="url(#warm)"
+            >
+              FISHING
+            </text>
+            <g fill="#fffbe2" stroke="#16354a" stroke-width="4">
+              <path d="M22 28Q-4 18 2 9Q13 1 22 28Z" />
+              <path d="M16 40Q-1 48 0 38Q3 32 16 40Z" />
+              <path d="M284 97Q299 68 307 78Q315 88 284 97Z" />
+              <path d="M287 106Q307 99 304 110Q300 115 287 106Z" />
+            </g>
+          </g>
+        </svg>
+      </h1>
+      <nav aria-label="Game controls">
+        <button id="book" class="navbutton" aria-label="Catch log" title="Catch log (L)">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 19V5q0-2 2-2h13v14H6q-2 0-2 2t2 2h13v-4M8 3v14" />
+            <path d="M12 8h4m-4 3h2" />
+          </svg>
+          <span>Catch log</span><strong id="total">0</strong>
+        </button>
+        <button id="sound" class="navbutton" aria-label="Mute" title="Sound (M)">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor" />
+            <path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
+            <path class="off" d="m16 9 6 6m-6 0 6-6" />
+          </svg>
+        </button>
+        <button id="pause" class="navbutton" aria-label="Pause" title="Pause (Esc)">
+          <svg viewBox="0 0 24 24" fill="currentColor" stroke="none">
+            <rect x="5" y="4" width="5" height="16" rx="1.7" />
+            <rect x="14" y="4" width="5" height="16" rx="1.7" />
+          </svg>
+        </button>
+      </nav>
+
+      <aside id="result" hidden>
+        <div class="overline" id="eyebrow"></div>
+        <h2 id="who"></h2>
+        <p id="details"></p>
+        <blockquote id="quote"></blockquote>
+      </aside>
+      <section id="action">
+        <div id="gauge" hidden>
+          <div id="reading"><span id="meterName"></span><span id="meterValue"></span></div>
+          <div class="track">
+            <div id="bar"></div>
+            <div class="zone"></div>
+          </div>
+          <div id="haul" class="track" hidden><div id="progress"></div></div>
+        </div>
+        <button id="cast" class="primary">
+          <svg id="mouse" viewBox="0 0 24 30" aria-hidden="true">
+            <rect x="3" y="2" width="18" height="26" rx="9" stroke-width="2.6" />
+            <path d="M12 2v12H3M12 14h9" stroke-width="2" />
+            <path d="M12 2Q3 2 3 11v3h9z" fill="currentColor" />
+          </svg>
+          <span id="label">Hold to cast</span>
+        </button>
+        <div id="hint"></div>
+      </section>
+      <div id="announcement" class="sr" role="status" aria-live="polite"></div>
+
+      <dialog id="panel" aria-labelledby="heading">
+        <button id="close" aria-label="Close">×</button>
+        <h2 id="heading">Paused</h2>
+        <section id="instructions">
+          <p>Use your mouse, touch, or the space bar.</p>
+          <ol>
+            <li>
+              <b>Hold to cast.</b> Release in the green zone for a heavier catch and an easier fight.
+            </li>
+            <li><b>Wait for “Hook!”</b> Press when the lure dips.</li>
+            <li>
+              <b>Hold to reel.</b> Let go to ease tension before the line snaps. Watch for sudden pulls!
+            </li>
+          </ol>
+          <button class="primary" id="resume">Resume</button>
+          <button class="secondary" id="restart">Return to dock</button>
+        </section>
+        <section id="journal" hidden>
+          <p id="stats"></p>
+          <div id="list"></div>
+        </section>
+      </dialog>
+      <noscript>Fishing Inversion needs JavaScript and WebGL 2.</noscript>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

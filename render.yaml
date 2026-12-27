@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: fishing-inversion
+    runtime: static
+    buildCommand: npm ci --include=dev && npm test && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
