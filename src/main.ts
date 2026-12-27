@@ -109,7 +109,12 @@ window.addEventListener('pointercancel', () => game.interrupt())
 window.addEventListener('contextmenu', (e) => e.preventDefault())
 window.addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || panel.open) return
-  if (e.code === 'Escape') open()
+  if (e.code === 'Escape') {
+    // Don't let this same keystroke dismiss the newly opened dialog.
+    e.preventDefault()
+    open()
+    return
+  }
   if (e.code === 'KeyL') open(true)
   if (e.code === 'KeyM') mute()
   if (e.code === 'Space' || e.code === 'Enter') {
