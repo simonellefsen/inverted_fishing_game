@@ -11,14 +11,15 @@ const isTouch = matchMedia('(pointer:coarse)').matches
 const cast = el('cast') as HTMLButtonElement
 const sound = new Sound()
 const storageKey = 'fishing-inversion.log.v1'
+const dawnKey = 'fishing-inversion.dawn.v1'
 function load() {
   try {
-    return readLog(localStorage.getItem(storageKey))
+    return new Game(readLog(localStorage.getItem(storageKey)), Number(localStorage.getItem(dawnKey)))
   } catch {
-    return []
+    return new Game()
   }
 }
-const game = new Game(load())
+const game = load()
 const canvas = document.createElement('canvas')
 if (!canvas.getContext('webgl2', { antialias: true })) {
   el('label').textContent = 'WebGL 2 unavailable'
@@ -41,6 +42,7 @@ resize()
 window.addEventListener('resize', resize)
 function close() {
   panel.close()
+  sound.unlock()
   game.paused = false
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
@@ -48,9 +50,11 @@ function open(book = false) {
   if (panel.open) return
   game.interrupt()
   game.paused = true
+  sound.pause()
   el('heading').textContent = book ? 'Catch log' : 'Paused'
   el('instructions').hidden = book
   el('journal').hidden = !book
+  el('morning').hidden = game.catchesToday === 0
   if (book) {
     const unique = new Set(game.log.map((c) => c.id))
     el('stats').textContent = game.log.length
@@ -75,6 +79,15 @@ el('book').onclick = () => open(true)
 el('resume').onclick = el('close').onclick = close
 el('restart').onclick = () => {
   game.reset()
+  close()
+}
+el('morning').onclick = () => {
+  game.newMorning()
+  try {
+    localStorage.setItem(dawnKey, String(game.log.length))
+  } catch {
+    /* This session still returns to daylight. */
+  }
   close()
 }
 panel.oncancel = (e) => {
@@ -168,7 +181,10 @@ function ui(deep: boolean) {
         : 'Release to lower tension'
     : ''
   if (el('hint').textContent !== hint) el('hint').textContent = hint
-  el('game').classList.toggle('danger', warning || bite)
+  const world = el('game')
+  world.classList.toggle('danger', warning || bite)
+  world.classList.toggle('twilight', game.dread >= 2.5)
+  world.classList.toggle('midnight', game.dread >= 4.5)
   cast.classList.toggle('pressed', held)
   if (stage !== previousStage) {
     previousStage = stage
@@ -186,7 +202,7 @@ function ui(deep: boolean) {
       el('eyebrow').textContent = 'Catch #' + game.log.length + ' · ' + person.job
       el('who').textContent = person.name
       el('details').textContent = c.length + ' cm  ·  ' + c.mass + ' g'
-      el('quote').textContent = person.quote
+      el('quote').textContent = game.lastWords
       try {
         localStorage.setItem(storageKey, JSON.stringify(game.log))
       } catch {

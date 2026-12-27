@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fade } from './atmosphere'
 import { ball, box, curve, flat, group, mesh, PI, ring, rod, sin, tint, v, type Point } from './shape'
 
 const orange = '#ff7a19',
@@ -75,13 +76,23 @@ function grin(parent: T.Object3D) {
     const pts = Array.from({ length: 39 }, (_, i) => point(i / 19 - 1, bottom))
     curve(smile, bottom ? '#ff8b23' : '#f96611', pts, bottom ? 0.057 : 0.047, 48)
   }
+  const enamel = new T.MeshStandardMaterial({ color: ivory, emissive: '#ffbc79', emissiveIntensity: 0 })
+  const lower = group(smile)
   for (let i = -5; i <= 5; i++) {
     const t = i * 0.162
     const a = point(t, 0, 0.012),
       b = point(t, 0.45, 0.022)
-    rod(smile, ivory, a, b, 0.073, 0.012, 6)
+    rod(smile, enamel, a, b, 0.073, 0.012, 6)
+    if (i < 4 && i > -5)
+      rod(lower, enamel, point(t + 0.08, 1, 0.025), point(t + 0.08, 0.6, 0.03), 0.06, 0.002, 6)
   }
-  return smile
+  return (level: number) => {
+    const grown = fade(level, 3, 5.5)
+    lower.visible = grown > 0
+    lower.position.y = -0.088 * (1 - grown)
+    lower.position.x = -0.17 * (1 - grown)
+    enamel.emissiveIntensity = 0.33 * grown
+  }
 }
 
 function hat(parent: T.Object3D) {
@@ -190,8 +201,26 @@ export function angler(scene: T.Scene) {
   fish.rotation.y = -0.336
   const torso = group(fish)
   body(torso)
-  grin(torso)
+  const teeth = grin(torso)
   const cap = hat(torso)
+  // Beyond the sixth catch, an identical line descends for the angler.
+  const snare = group(scene)
+  rod(snare, '#180b18', [0, 0.11, 0], [0, 9, 0], 0.011)
+  ball(snare, flat('#ff3921'), 0, 0.47, 0, 0.088, 0.134, 0.088)
+  const coldSteel = flat('#d0968a')
+  ring(snare, coldSteel, 0, 0.12, 0, 0.048, 0.014)
+  curve(
+    snare,
+    coldSteel,
+    [
+      [0, 0.091, 0],
+      [0, -0.116, 0],
+      [0.103, -0.187, 0],
+      [0.186, -0.094, 0],
+    ],
+    0.02,
+  )
+  rod(snare, coldSteel, [0.186, -0.11, 0], [0.17, 0.064, 0], 0.027, 0.001)
   const tail = group(torso, -0.88, 0, 0)
   for (const s of [-1, 1]) {
     const fin = group(tail, -0.12, 0.04, 0)
@@ -205,15 +234,25 @@ export function angler(scene: T.Scene) {
       0.66
   }
   const eyes: T.Group[] = []
+  const sclera = new T.MeshStandardMaterial({ color: '#fffbea' })
+  const glints = flat('#fffff5'),
+    pupil = flat('#ff7326')
+  const sockets: { socket: T.Group; stare: T.Group }[] = []
+  const black = new T.Color('#100919')
   for (const s of [-1, 1]) {
     const eye = group(torso, 0.68, 0.362, s * 0.602)
     eye.rotation.y = -s * 0.85
     eyes.push(eye)
     ball(eye, red, -0.063, 0.008, 0, 0.278, 0.365, 0.36)
-    ball(eye, '#fffbea', 0, 0, 0, 0.275, 0.329, 0.32)
+    ball(eye, sclera, 0, 0, 0, 0.275, 0.329, 0.32)
     ball(eye, ink, 0.211, -0.028, -s * 0.086, 0.094, 0.207, 0.185)
-    ball(eye, flat('#fffff5'), 0.302, 0.058, -s * 0.074, 0.048)
-    ball(eye, flat('#fff2c9'), 0.295, -0.108, -s * 0.009, 0.019)
+    const socket = group(eye, 0, 0, 0)
+    ball(socket, glints, 0.302, 0.058, -s * 0.074, 0.048)
+    ball(socket, glints, 0.295, -0.108, -s * 0.009, 0.019)
+    const stare = group(eye, 0.312, -0.024, -s * 0.078)
+    ball(stare, pupil, 0, 0, 0, 0.026, 0.103, 0.071)
+    ball(stare, flat('#ffef8a'), 0.023, 0, 0, 0.013, 0.055, 0.029)
+    sockets.push({ socket, stare })
     curve(
       eye,
       '#8e300f',
@@ -271,14 +310,26 @@ export function angler(scene: T.Scene) {
       ball(fin, orange, 0.098 * i, 0.096, 0.068, 0.074, 0.435, 0.081).rotation.z = i * 0.116
     return { fin, s }
   })
-  function update(time: number, angle: number, joy: number, reeling: boolean) {
+  function update(time: number, angle: number, joy: number, reeling: boolean, level: number) {
+    const gaze = fade(level, 2.4, 5.2)
+    teeth(level)
+    sclera.color.set('#fffbea').lerp(black, gaze)
+    for (const { socket, stare } of sockets) {
+      socket.scale.setScalar(1 - gaze)
+      stare.scale.setScalar(gaze * (1 + 0.064 * sin(time * 2.7)))
+    }
     const bounce = sin(time * 13) * joy
     torso.position.y = 0.024 * sin(time * 2.7) + bounce * 0.058
     torso.rotation.z = 0.012 * sin(2 * time) + joy * 0.125 + bounce * 0.035
     tail.rotation.y = 0.4 * sin(time * (3 + joy * 9))
     cap.rotation.z = 0.115 + 0.03 * sin(time * 2.7) + 0.09 * bounce
+    snare.visible = level > 6
+    if (snare.visible) {
+      snare.position.copy(cap.localToWorld(v(0.44, 0.398, 0.18)))
+      snare.position.y += (1 - fade(level, 6, 6.83)) * 2.8
+    }
     const blink = Math.min(1, Math.abs(((time + 1) % 4.8) - 0.16) * 9)
-    eyes.forEach((e) => (e.scale.y = Math.max(0.08, blink - joy * 0.28)))
+    eyes.forEach((e) => (e.scale.y = Math.max(0.08, blink - joy * 0.28) * (1 - gaze) + gaze))
     pivot.position.set(-0.754, 1.264 + torso.position.y + joy * 0.16, 0.946)
     pivot.rotation.set(0, 0.73, angle + 0.012 * sin(time * 2.4), 'YXZ')
     if (reeling) crank.rotation.z = time * 19

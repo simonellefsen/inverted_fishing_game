@@ -87,6 +87,24 @@ export function readLog(input: string | null): Catch[] {
   return []
 }
 
+// The first six catches each get a full beat. Subsequent catches draw the
+// creature closer without driving any scene or audio parameter out of range.
+export function nightfall(count: number) {
+  return count <= 6 ? count : 8 - 12 / count
+}
+
+const warnings = [
+  '“The birds knew when to leave.”',
+  '“My brother drowned last year. That’s him by the cabin.”',
+  '“Don’t wave back.”',
+  '“I can feel it breathing under the dock.”',
+  '“We were the bait.”',
+  '“It’s holding the other end of your line.”',
+  '“How long have you had those teeth?”',
+  '“That’s your shadow down there.”',
+  '“It knows how to pull you in now.”',
+]
+
 export class Game {
   stage: Stage = 'ready'
   elapsed = 0
@@ -100,8 +118,31 @@ export class Game {
   loss: Loss = 'Got away!'
   catch: Catch = { id: 0, length: 0, mass: 0 }
   log: Catch[]
-  constructor(log: Catch[] = []) {
+  private dawn: number
+  private lastLanding = -Infinity
+  constructor(log: Catch[] = [], dawn = 0) {
     this.log = log
+    this.dawn = Number.isSafeInteger(dawn) && dawn >= 0 && dawn <= log.length ? dawn : 0
+  }
+  get catchesToday() {
+    return this.log.length - this.dawn
+  }
+  get dread() {
+    const n = this.catchesToday
+    if (!n) return 0
+    // Keep changing even if the player immediately dismisses the catch card.
+    const u = clamp((this.clock - this.lastLanding) / 1.8)
+    return mix(nightfall(n - 1), nightfall(n), u * u * (3 - 2 * u))
+  }
+  get lastWords() {
+    const n = this.catchesToday
+    if (n < 2) return swimmers[this.catch.id].quote
+    return warnings[n <= 6 ? n - 2 : 5 + ((n - 7) % (warnings.length - 5))]
+  }
+  newMorning() {
+    this.reset()
+    this.dawn = this.log.length
+    this.lastLanding = -Infinity
   }
   get perfect() {
     return this.power >= 0.68 && this.power <= 0.86
@@ -209,6 +250,7 @@ export class Game {
       case 'land':
         if (this.elapsed >= landingTime) {
           this.log.push(this.catch)
+          this.lastLanding = this.clock
           this.set('caught')
         }
         break

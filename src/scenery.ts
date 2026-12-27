@@ -1,21 +1,6 @@
 import * as T from 'three'
-import {
-  bake,
-  ball,
-  box,
-  curve,
-  flat,
-  group,
-  mesh,
-  PI,
-  random,
-  ring,
-  rod,
-  sin,
-  cos,
-  tau,
-  tint,
-} from './shape'
+import { clouds as cloudTint, fade, horizon, overhead, skyFragment } from './atmosphere'
+import { bake, ball, box, curve, group, mesh, PI, random, ring, rod, sin, cos, tau, tint } from './shape'
 
 const rng = random(1295)
 const pick = (a: string[]) => a[Math.floor(rng() * a.length)]
@@ -96,10 +81,13 @@ export function dock(scene: T.Scene) {
     ring(d, '#fbd08a', 1.53, 0.145 + 0.049 * i, 0.46, 0.33 - 0.044 * i, 0.032).rotation.x = PI / 2
 }
 
-function cabin(root: T.Group, x: number, z: number) {
+function cabin(root: T.Group, x: number, z: number, panes: T.Group) {
   const c = group(root, x, 0.39, z)
   c.scale.setScalar(0.594)
   c.rotation.y = 0.16
+  panes.position.copy(c.position)
+  panes.rotation.copy(c.rotation)
+  panes.scale.copy(c.scale)
   const timber = '#ab4d27',
     trim = '#fee1a0'
   box(c, timber, 0, 1.32, 0, 4.56, 2.64, 3.6)
@@ -118,7 +106,7 @@ function cabin(root: T.Group, x: number, z: number) {
     box(c, trim, x, 1.46, 1.866, 1.03, 1.14, 0.176)
     box(c, '#523838', x, 1.46, 1.966, 0.88, 1, 0.082)
     for (const y of [1.24, 1.68])
-      for (const dx of [-0.173, 0.173]) box(c, flat('#ffda69'), x + dx, y, 2.014, 0.297, 0.36, 0.055)
+      for (const dx of [-0.173, 0.173]) box(panes, '#ffffff', x + dx, y, 2.014, 0.297, 0.36, 0.055)
   }
   box(c, '#805750', -1.42, 3.76, -0.38, 0.54, 1.7, 0.67)
   box(c, '#5b3730', -1.42, 4.59, -0.38, 0.67, 0.26, 0.77)
@@ -128,6 +116,12 @@ function cabin(root: T.Group, x: number, z: number) {
 }
 
 export function landscape(scene: T.Scene) {
+  const uniforms = {
+    level: { value: 0 },
+    clock: { value: 0 },
+    horizon: { value: new T.Color() },
+    zenith: { value: new T.Color() },
+  }
   const sky = mesh(
     scene,
     new T.SphereGeometry(190, 40, 22),
@@ -136,15 +130,8 @@ export function landscape(scene: T.Scene) {
       depthWrite: false,
       vertexShader: `varying vec3 dir;
     void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 dir;
-    void main(){
-      vec3 d=normalize(dir);
-      vec3 c=mix(vec3(1.,.861,.57),vec3(.176,.651,1.),smoothstep(-.044,.138,d.y));
-      c=mix(c,vec3(.024,.26,.88),smoothstep(.082,.315,d.y));
-      c+=vec3(.57,.278,.037)*pow(max(dot(d,normalize(vec3(.39,.21,-1.))),0.),14.);
-      gl_FragColor=vec4(c,1.);
-      #include <colorspace_fragment>
-    }`,
+      fragmentShader: skyFragment,
+      uniforms,
     }),
   )
   sky.castShadow = false
@@ -202,7 +189,7 @@ export function landscape(scene: T.Scene) {
         0,
       ).scale.set(3 + rng() * 6, 0.23, 0.46)
   }
-  bake(clouds, false)
+  const cloudMaterial = bake(clouds, false).material as T.MeshBasicMaterial
   const land = group(scene)
   function tree(x: number, y: number, z: number, h: number) {
     const c = pick(['#114d4d', '#287459', '#16573f', '#2b6655', '#397841', '#367c60'])
@@ -263,7 +250,10 @@ export function landscape(scene: T.Scene) {
   shore(29, -28, 20, 9, 140, 6.4)
   shore(-17, -11, 10, 5, 80, 4.5)
   shore(22, -10, 10, 7, 92, 5.6)
-  cabin(land, 12.4, -20.89)
+  const panes = group(scene)
+  cabin(land, 12.4, -20.89, panes)
+  const glass = bake(panes, false).material as T.MeshBasicMaterial
+  const fire = new T.Color('#ff290d')
   bake(land)
   const flock = group(scene)
   const birds = Array.from({ length: 6 }, (_, i) => {
@@ -290,8 +280,23 @@ export function landscape(scene: T.Scene) {
     depthWrite: false,
   })
   const puffs = Array.from({ length: 7 }, () => ball(scene, smoke, 0, 0, 0, 0.4))
-  return (time: number) => {
-    flock.position.set(1 + 8 * sin(time * 0.089 - 0.6), 6.65 + 0.28 * cos(time), 0)
+  return (time: number, level: number) => {
+    uniforms.level.value = level
+    uniforms.clock.value = time
+    horizon(uniforms.horizon.value, level)
+    overhead(uniforms.zenith.value, level)
+    cloudTint(cloudMaterial.color, level)
+    clouds.position.x = -3 * level
+    clouds.position.y = 2.7 * fade(level, 0, 2) + 9 * fade(level, 2, 6)
+    glass.color.set('#ffda69').multiplyScalar(1 - fade(level, 1, 2))
+    glass.color.lerp(fire, fade(level, 2.7, 3.8) * (0.82 + 0.18 * sin(time * 4)))
+    smoke.opacity = 0.43 * (1 - fade(level, 1, 2))
+    flock.visible = level < 2
+    flock.position.set(
+      1 + 8 * sin(time * 0.089 - 0.6),
+      6.65 + 0.28 * cos(time) + fade(level, 0, 2) * 5.5,
+      0,
+    )
     birds.forEach(({ wings }, i) =>
       wings.forEach((w, j) => (w.rotation.z = (j ? 1 : -1) * 0.52 * sin(time * 4 + i))),
     )

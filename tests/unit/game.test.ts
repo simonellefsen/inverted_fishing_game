@@ -18,7 +18,7 @@ function bite(power?: number, game?: Game) {
   assert.equal(g.stage, 'bite')
   return g
 }
-function land(g: Game, dt = 1 / 60) {
+function reelIn(g: Game, dt = 1 / 60) {
   g.press()
   for (let i = 0; i < 12 / dt && g.stage === 'reel'; i++) {
     if (g.fighting || g.tension > 0.66) g.release()
@@ -26,6 +26,10 @@ function land(g: Game, dt = 1 / 60) {
     g.tick(dt)
   }
   assert.equal(g.stage, 'land')
+}
+
+function land(g: Game, dt = 1 / 60) {
+  reelIn(g, dt)
   const count = g.log.length
   g.tick(landingTime)
   g.tick(4)
@@ -120,4 +124,60 @@ test('all six swimmers can be logged and recovered at different frame rates', ()
 test('invalid saved records cannot break the log', () => {
   for (const input of [null, '', '{', '{}', '[null,{"id":-1},{"id":0,"mass":78}]'])
     assert.deepEqual(readLog(input), [])
+})
+
+test('nightfall follows catches, including repeats, even if the player immediately casts again', () => {
+  const game = new Game()
+  assert.equal(game.dread, 0)
+  const lines = new Set()
+  for (let i = 1; i <= 12; i++) {
+    const previous = game.dread
+    land(bite(0.76, game))
+    lines.add(game.lastWords)
+    assert.equal(game.catchesToday, i)
+    assert.ok(game.dread > previous && game.dread < 8)
+    if (i <= 6) assert.equal(game.dread, i)
+    game.press()
+    const saved = new Game(readLog(JSON.stringify(game.log)))
+    assert.equal(game.dread, saved.dread)
+  }
+  assert.ok(lines.size >= 9)
+  assert.equal(new Set(game.log.map((c) => c.id)).size, 2)
+})
+test('the change begins on landing and continues across the next cast, respecting pause', () => {
+  const game = bite()
+  reelIn(game, 0.05)
+  game.tick(landingTime)
+  assert.equal(game.dread, 0)
+  game.tick(0.9)
+  assert.ok(Math.abs(game.dread - 0.5) < 1e-8)
+  game.press()
+  game.paused = true
+  const paused = game.dread
+  game.tick(12)
+  assert.equal(game.dread, paused)
+  game.paused = false
+  game.press()
+  game.tick(1)
+  assert.equal(game.dread, 1)
+})
+test('failure never advances the lake, and morning keeps a persistent lifetime log', () => {
+  const game = new Game()
+  land(bite(0.45, game))
+  game.reset()
+  bite(0.7, game)
+  game.tick(9)
+  assert.equal(game.stage, 'lost')
+  assert.equal(game.dread, 1)
+  game.newMorning()
+  assert.equal(game.log.length, 1)
+  assert.equal(game.dread, 0)
+  const dawn = game.log.length
+  land(bite(0.76, game))
+  const reloaded = new Game(game.log, dawn)
+  assert.equal(reloaded.dread, 1)
+  assert.equal(reloaded.log.length, 2)
+  for (const bad of [NaN, -1, 1.5, 124]) {
+    assert.equal(new Game(game.log, bad).dread, 2)
+  }
 })

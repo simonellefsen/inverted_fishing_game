@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { waterColor, shimmer } from './atmosphere'
 import { mesh, PI, v } from './shape'
 
 const waterVS = `
@@ -11,6 +12,9 @@ void main(){
 }`
 const waterFS = `
 uniform float clock;
+uniform float level;
+uniform vec3 deepWater;
+uniform vec3 reflectedLight;
 uniform sampler2D reflection;
 varying vec3 world;
 varying vec4 screen;
@@ -48,6 +52,20 @@ void main(){
   float spark=noise(q*vec2(3.2,17.)+vec2(-t,t*.93))*.6+.4*n;
   c+=vec3(1.,.9,.68)*(smoothstep(.89-.102*reflectionPath,.921-.102*reflectionPath,spark));
   c+=vec3(1.,.83,.56)*reflectionPath*(.04+far*.22)*w;
+  if(level>0.){
+    float twilight=smoothstep(0.,3.,level);
+    float night=smoothstep(3.,6.,level);
+    float channel=1.-smoothstep(.002,.17,abs(uv.x-.426+.079*(r-.5)+.039*(n-.5)));
+    vec3 surface=deepWater*(.31+.8*r+.38*w);
+    vec3 red=reflectedLight*(.5+.25*sin(clock*1.6+q.y*.5)+.45*n);
+    surface+=mirror*(.22+.58*far+.16*night);
+    surface+=red*(.07+.86*channel)*smoothstep(.47,.86,bright);
+    surface+=reflectedLight*(.11+.42*channel)*smoothstep(.73,.81,spark);
+    surface+=red*channel*(.08+.43*far)*w;
+    surface+=reflectedLight*pow(w*r,4.)*night*.31;
+    c=mix(c,surface,smoothstep(0.,2.55,level));
+    c+=reflectedLight*.31*twilight*channel*step(.81,spark);
+  }
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }`
@@ -61,7 +79,13 @@ export function lake(
   const target = new T.WebGLRenderTarget(900, 480)
   const mirror = camera.clone()
   const material = new T.ShaderMaterial({
-    uniforms: { clock: { value: 0 }, reflection: { value: target.texture } },
+    uniforms: {
+      clock: { value: 0 },
+      level: { value: 0 },
+      deepWater: { value: new T.Color() },
+      reflectedLight: { value: new T.Color() },
+      reflection: { value: target.texture },
+    },
     vertexShader: waterVS,
     fragmentShader: waterFS,
   })
@@ -70,15 +94,24 @@ export function lake(
   surface.castShadow = false
   const last = v(999, 999, 999)
   let lastAngle = 0
-  return (time: number, resize: boolean) => {
+  let lastLevel = -1,
+    lastTime = -1
+  return (time: number, resize: boolean, level: number) => {
+    material.uniforms.level.value = level
+    waterColor(material.uniforms.deepWater.value, level)
+    shimmer(material.uniforms.reflectedLight.value, level)
     material.uniforms.clock.value = time
     if (
       !resize &&
+      Math.abs(lastLevel - level) < 0.04 &&
+      (level < 2 || time - lastTime < 0.14) &&
       camera.position.distanceTo(last) < 0.11 &&
       Math.abs(lastAngle - camera.rotation.x) < 0.01
     )
       return
     last.copy(camera.position)
+    lastLevel = level
+    lastTime = time
     lastAngle = camera.rotation.x
     mirror.copy(camera)
     mirror.position.y *= -1

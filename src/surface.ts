@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { ambient, bounce, fade, haze, light, outline } from './atmosphere'
+import { hauntLake } from './haunting'
 import { landscape, dock } from './scenery'
 import { lake } from './lake'
 import { angler } from './angler'
@@ -79,9 +81,11 @@ function lilies(scene: T.Scene) {
     }
   }
   bake(patch)
+  return patch
 }
 
 function ripples(scene: T.Scene) {
+  const red = new T.Color('#ff6347')
   const root = group(scene)
   const rings = Array.from({ length: 3 }, (_, i) => {
     const mat = new T.MeshBasicMaterial({
@@ -95,13 +99,16 @@ function ripples(scene: T.Scene) {
     circle.castShadow = false
     return { circle, mat }
   })
-  return (time: number, x: number, z: number, r: number) => {
+  return (time: number, x: number, z: number, r: number, level = 0) => {
+    root.visible = r > 0
+    if (!root.visible) return
     root.position.set(x, 0.026, z)
     rings.forEach(({ mat, circle }, i) => {
       const f = (time * 0.48 + i / 3) % 1
       circle.scale.setScalar(r * (f + 0.18))
       circle.rotation.z = i * 2 + time * 0.14
       mat.opacity = (1 - f) * 0.87
+      mat.color.set('#e4ffff').lerp(red, fade(level, 1, 4))
     })
   }
 }
@@ -109,7 +116,8 @@ function ripples(scene: T.Scene) {
 export function surface(renderer: T.WebGLRenderer) {
   const scene = new T.Scene(),
     land = new T.Scene()
-  land.fog = new T.FogExp2('#bfe9ef', 0.012)
+  const fog = new T.FogExp2('#bfe9ef', 0.012)
+  land.fog = fog
   const camera = new T.PerspectiveCamera(43, 1, 0.04, 270)
   scene.add(land)
   const hemi = new T.HemisphereLight('#fff8e9', '#ffe8cb', 1.81)
@@ -123,22 +131,31 @@ export function surface(renderer: T.WebGLRenderer) {
   const rim = new T.DirectionalLight('#ffeacd', 1.7)
   rim.position.set(-4, 5, -4)
   land.add(hemi, sun, rim)
+  const fire = new T.PointLight('#ff4928', 0, 5)
+  fire.position.set(-1.6, 1.14, 2.52)
+  const catchLight = new T.PointLight('#ffd4ad', 0, 2.4)
+  scene.add(fire, catchLight)
   const view = landscape(land)
+  const haunt = hauntLake(land)
   scene.fog = land.fog
   dock(scene)
-  lilies(scene)
+  const pads = lilies(scene)
   const fish = angler(scene)
   const water = lake(scene, renderer, camera, land)
   const float = group(scene)
-  ball(float, '#fff7dd', 0, 0, 0, 0.109, 0.16, 0.109)
-  mesh(float, new T.SphereGeometry(0.112, 24, 16, 0, tau, 0, 1.63), '#ff3121').scale.y = 1.48
+  const floatWhite = new T.MeshStandardMaterial({ color: '#fff7dd', emissive: '#ffdbc4' })
+  const floatRed = new T.MeshStandardMaterial({ color: '#ff3121', emissive: '#ff3013' })
+  const thread = flat('#45403b')
+  const reflectedThread = new T.Color('#ffe3a3')
+  ball(float, floatWhite, 0, 0, 0, 0.109, 0.16, 0.109)
+  mesh(float, new T.SphereGeometry(0.112, 24, 16, 0, tau, 0, 1.63), floatRed).scale.y = 1.48
   rod(float, '#292032', [0, 0.127, 0], [0, 0.24, 0], 0.021)
   ring(float, '#4e2631', 0, 0, 0, 0.111, 0.008).rotation.x = PI / 2
   const hook = lure(float)
   hook.scale.setScalar(0.258)
   hook.position.y = -0.212
   rod(float, '#293342', [0, -0.093, 0], [0, -0.228, 0], 0.011)
-  const line = rod(scene, '#45403b', [0, 0, 0], [0, 1, 0], 0.007)
+  const line = rod(scene, thread, [0, 0, 0], [0, 1, 0], 0.007)
   const waving = swimmer(scene),
     far = swimmer(scene),
     catchModel = swimmer(scene)
@@ -169,11 +186,30 @@ export function surface(renderer: T.WebGLRenderer) {
     camera.position.set(-0.79 * portrait - 0.51 * lift * (1 - portrait), 3, 6.9 - 0.38 * lift)
     camera.rotation.x = -0.135 - 0.165 * clamp((1.46 - aspect) / 0.97) + 0.021 * lift
     camera.updateProjectionMatrix()
-    view(t)
+    const level = game.dread
+    const night = fade(level, 1, 5)
+    pads.position.y = -0.44 * fade(level, 3, 5)
+    pads.visible = level < 5
+    ambient(hemi.color, level)
+    bounce(hemi.groundColor, level)
+    light(sun.color, level)
+    outline(rim.color, level)
+    haze(fog.color, level)
+    fog.density = 0.012 + 0.012 * night
+    hemi.intensity = 1.81 - night * 1.12
+    sun.intensity = 2.37 - night * 1.82
+    rim.intensity = 1.7 + night * 1.98
+    fire.intensity = night * (1.68 + 0.21 * sin(t * 3.1) + 0.14 * sin(t * 7))
+    sun.position.y = 8 - night * 5
+    view(t, level)
+    haunt(t, level)
     const windup = 0.737 + game.power * 0.29
     const swing = mix(windup, 0.206, smooth(elapsed / 0.52))
     const angle = flight ? swing : win ? mix(0.24, 1.036, lift) : stage === 'power' ? windup : 0.737
-    const end = fish.update(t, angle, lift, win)
+    const end = fish.update(t, angle, lift, win, level)
+    thread.color.set('#45403b').lerp(reflectedThread, night)
+    floatWhite.emissiveIntensity = night * 0.8
+    floatRed.emissiveIntensity = night * 0.85
     float.position.copy(end).add(v(0.14 * sin(t * 1.52), -2.36, 0.017))
     const target = v(1.24 + game.power * 1.9, 0.03, -game.distance)
     if (flight) {
@@ -192,6 +228,8 @@ export function surface(renderer: T.WebGLRenderer) {
     line.scale.y = b.length()
     line.quaternion.setFromUnitVectors(v(0, 1, 0), b.normalize())
     hook.rotation.y = t * 1.18
+    catchLight.intensity = win ? night * 2.15 : 0
+    catchLight.position.copy(float.position).add(v(0.47, 0.1, 1.04))
     catchModel.root.visible = win
     if (win) {
       catchModel.pose(game.catch.id, t, 1, true)
@@ -201,19 +239,25 @@ export function surface(renderer: T.WebGLRenderer) {
     }
     const wx = 4.2 + portrait * 0.14 + 0.28 * sin(t * 0.71)
     const wz = -3.43 + cos(t * 0.73) * 0.42
-    waving.root.position.set(wx, -0.247 + sin(t * 3) * 0.06, wz)
+    const first = fade(level, 1, 2),
+      second = fade(level, 2.4, 3.45)
+    waving.root.visible = second < 1
+    far.root.visible = first < 1
+    waving.root.position.set(wx, -0.247 + sin(t * 3) * 0.06 - second * 0.54, wz)
     waving.root.rotation.y = -0.72 + sin(t * 2) * 0.24
     waving.root.rotation.z = sin(t * 3.1) * 0.18
-    waving.pose(0, t * 0.73, 0.7)
-    waves(t, wx, wz, 1.19)
+    waving.pose(0, t * 0.73, 0.7, false, first)
+    waves(t, wx, wz, 1.19 * (1 - second), level)
     const fx = 0.44 + 0.44 * cos(t * 0.64)
-    far.root.position.set(fx, -0.214 + sin(t * 2) * 0.04, -8.25)
+    far.root.position.set(fx, -0.214 + sin(t * 2) * 0.04 - first * 0.38, -8.25)
     far.root.rotation.y = 0.35
-    far.pose(1, t * 0.64, 0.7)
-    distant(t, fx, -8.25, 1.1)
+    far.pose(1, t * 0.64, 0.7, false, fade(level, 0, 1))
+    distant(t, fx, -8.25, 1.1 * (1 - first), level)
     splash(t, target.x, target.z, flight || stage === 'power' ? 1.42 : 0)
-    stars.forEach((star, i) => star.scale.setScalar(Math.max(0, cos(i * 1.3 + t * 2.71)) ** 9))
-    water(t, aspect !== lastAspect)
+    stars.forEach((star, i) =>
+      star.scale.setScalar(Math.max(0, cos(i * 1.3 + t * 2.71)) ** 9 * (1 - fade(level, 0, 2))),
+    )
+    water(t, aspect !== lastAspect, level)
     lastAspect = aspect
   }
   return { scene, camera, update }

@@ -8,6 +8,7 @@ export class Sound {
   private last: Stage = 'ready'
   private due = 0
   private tickDue = 0
+  private nextKnock = 0
   muted = false
   unlock() {
     if (this.muted || !window.AudioContext) return
@@ -21,6 +22,9 @@ export class Sound {
       for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume()
+  }
+  pause() {
+    if (this.ctx?.state === 'running') void this.ctx.suspend()
   }
   toggle() {
     this.muted = !this.muted
@@ -67,6 +71,8 @@ export class Sound {
   }
   update(g: Game, deep: boolean) {
     if (!this.ctx || this.muted || g.paused) return
+    const depth = g.dread / 8
+    const night = Math.min(1, g.dread / 6)
     if (g.stage !== this.last) {
       this.last = g.stage
       this.due = 0
@@ -93,24 +99,46 @@ export class Sound {
           this.effect(420, 2650, 1.3, 0.9, 0, 'noise')
           break
         case 'caught':
+          // Each laugh gets lower and more ragged. A second voice answers from the lake.
           for (let i = 0; i < 5; i++) {
-            this.effect(262 - i * 12, 113, 0.254, 0.66, i * 0.17, 'triangle')
-            this.effect(553, 387, 0.24, 0.14, i * 0.17)
+            const shift = 1 - 0.56 * night
+            const delay = i * (0.17 + 0.051 * night)
+            this.effect((262 - i * 12) * shift, 113 * shift, 0.254, 0.59, delay, 'triangle')
+            this.effect(553 * shift, 387 * shift, 0.24, 0.14, delay)
+            if (g.catchesToday >= 3) this.effect(121, 49, 0.55, 0.22, delay + 0.54, 'triangle')
           }
+          if (g.catchesToday >= 2) {
+            this.effect(89, 26, 2.4, 0.51, 0.69)
+            this.effect(130, 470, 2.6, 0.38, 0.77, 'noise')
+          }
+          this.nextKnock = g.clock + 2.3
           break
       }
     }
     if (g.clock > this.due) {
       if (deep) {
-        this.effect(51, 26, 1.4, 0.51)
-        this.effect(47, 30, 0.49, 0.39, 0.2)
+        this.effect(51 + 17 * night, 26, 1.4, 0.51)
+        this.effect(47 + 13 * night, 30, 0.49, 0.39, 0.2)
         this.effect(320, 840, 0.19, 0.15, 0.41)
-        this.due = g.clock + (g.stage === 'reel' ? 0.6 : 1.04)
+        if (night > 0.3) this.effect(240 - 120 * night, 51, 1.64, 0.52 * night, 0, 'noise')
+        this.due = g.clock + (g.stage === 'reel' ? 0.6 - depth * 0.19 : 1.04 - depth * 0.4)
       } else {
-        this.effect(660, 223, 2.4, 0.17, 0, 'noise')
-        if (Math.random() > 0.66 && g.stage === 'ready') {
+        this.effect(660 - 420 * night, 223 - 133 * night, 2.4, 0.17 + 0.14 * night, 0, 'noise')
+        if (g.dread < 1 && Math.random() > 0.66 && g.stage === 'ready') {
           this.effect(1620, 2609, 0.29, 0.068)
           this.effect(2150, 1540, 0.21, 0.076, 0.25)
+        }
+        if (g.dread > 1.5 && g.clock > this.nextKnock) {
+          for (let i = 0; i < Math.min(3, Math.floor(g.dread)); i++) {
+            const delay = i * 0.32 + Math.random() * 0.076
+            this.effect(204, 68, 0.29, 0.26, delay, 'triangle')
+            this.effect(930, 110, 0.25, 0.35, delay, 'noise')
+          }
+          if (g.dread > 3) {
+            this.effect(430, 1420, 2, 0.22, 0.85, 'noise')
+            this.effect(66, 39, 2.31, 0.29, 1.25)
+          }
+          this.nextKnock = g.clock + 6 - depth * 3 + Math.random()
         }
         this.due = g.clock + 1.12
       }

@@ -69,7 +69,7 @@ export function swimmer(parent: T.Object3D) {
   }
   const vest = box(root, shorts, 0, -0.208, 0, 0.395, 0.13, 0.255, 0.057)
   vest.rotation.y = 0.02
-  function pose(id: number, t: number, panic: number, dangling = false) {
+  function pose(id: number, t: number, panic: number, dangling = false, still = 0) {
     const person = swimmers[id]
     skin.color.set(person.skin)
     shirt.color.set(person.shirt)
@@ -80,20 +80,31 @@ export function swimmer(parent: T.Object3D) {
     head.rotation.z = sin(t * 4.8) * 0.104
     head.rotation.x = -panic * 0.25
     head.rotation.y = 0.16 * sin(t * 3.1)
+    head.rotation.z *= 1 - still
+    head.rotation.x *= 1 - still
+    head.rotation.y *= 1 - still
     for (const { arm, elbow, s } of arms) {
       arm.rotation.z = s * ((dangling ? 1.26 : 1.88) + 0.64 * sin(t * 6.92 + s * 1.6) + 0.27 * panic)
       arm.rotation.x = 0.43 * sin(t * 8 + s)
       elbow.rotation.z = s * (0.76 + 0.38 * sin(t * 7.45 + s))
       elbow.rotation.x = 0.25 + 0.42 * sin(t * 4 + s)
+      arm.rotation.z = arm.rotation.z * (1 - still) + s * 0.27 * still
+      arm.rotation.x *= 1 - still
+      elbow.rotation.z *= 1 - still
+      elbow.rotation.x *= 1 - still
     }
     for (const { thigh, knee, s } of legs) {
       thigh.rotation.x = -0.19 + s * 0.6 * sin(t * 7.85)
       thigh.rotation.z = s * (0.25 + 0.21 * panic + 0.17 * cos(t * 6.81 + s))
       knee.rotation.x = 0.49 + 0.46 * cos(t * 7.85 + s)
       knee.rotation.z = s * 0.2
+      thigh.rotation.x *= 1 - still
+      thigh.rotation.z = thigh.rotation.z * (1 - still) + s * 0.09 * still
+      knee.rotation.x *= 1 - still
+      knee.rotation.z *= 1 - still
     }
   }
-  return { root, pose }
+  return { root, pose, head }
 }
 
 export function lure(parent: T.Object3D) {
