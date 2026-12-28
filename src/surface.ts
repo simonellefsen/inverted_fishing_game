@@ -3,9 +3,10 @@ import { ambient, bounce, fade, haze, light, outline } from './atmosphere'
 import { hauntLake } from './haunting'
 import { landscape, dock } from './scenery'
 import { lake } from './lake'
-import { angler } from './angler'
+import { hat } from './angler'
+import { pullFromDock, quarry, spray } from './finale'
 import { lure, swimmer } from './swimmer'
-import { Game, flightTime, landingTime } from './game'
+import { Game, flightTime, landingTime, finale } from './game'
 import {
   bake,
   ball,
@@ -140,7 +141,9 @@ export function surface(renderer: T.WebGLRenderer) {
   scene.fog = land.fog
   dock(scene)
   const pads = lilies(scene)
-  const fish = angler(scene)
+  const fish = quarry(scene)
+  const lostHat = hat(scene)
+  const impact = spray(scene)
   const water = lake(scene, renderer, camera, land)
   const float = group(scene)
   const floatWhite = new T.MeshStandardMaterial({ color: '#fff7dd', emissive: '#ffdbc4' })
@@ -177,7 +180,11 @@ export function surface(renderer: T.WebGLRenderer) {
     const t = game.clock,
       elapsed = game.elapsed
     const { stage } = game
-    const win = stage === 'land' || stage === 'caught'
+    const ending = stage === 'ending'
+    const ended = stage === 'ended'
+    const sequence = ending ? elapsed : -1
+    const drop = fade(sequence, finale.cast, finale.hook + 0.12)
+    const win = stage === 'land' || stage === 'caught' || ending
     const flight = stage === 'flight'
     const lift = stage === 'land' ? smooth(elapsed / landingTime) : Number(win)
     const portrait = clamp((1.78 - aspect) / 0.75)
@@ -185,7 +192,6 @@ export function surface(renderer: T.WebGLRenderer) {
     camera.fov = (Math.atan(Math.max(0.393, 0.587 / aspect)) * 360) / PI
     camera.position.set(-0.79 * portrait - 0.51 * lift * (1 - portrait), 3, 6.9 - 0.38 * lift)
     camera.rotation.x = -0.135 - 0.165 * clamp((1.46 - aspect) / 0.97) + 0.021 * lift
-    camera.updateProjectionMatrix()
     const level = game.dread
     const night = fade(level, 1, 5)
     pads.position.y = -0.44 * fade(level, 3, 5)
@@ -202,11 +208,28 @@ export function surface(renderer: T.WebGLRenderer) {
     fire.intensity = night * (1.68 + 0.21 * sin(t * 3.1) + 0.14 * sin(t * 7))
     sun.position.y = 8 - night * 5
     view(t, level)
-    haunt(t, level)
+    const beast = haunt(t, level, ended)
+    fish.attach(scene)
+    const panic = ending ? pullFromDock(elapsed, fish, beast, camera) : 0
+    impact(sequence)
+    lostHat.visible = ended
+    fish.rig.visible = !ended
+    if (ended) {
+      // The water is still again. Leave only the hat and the watching eyes.
+      camera.position.set(0.82, 1.14, 2.1)
+      camera.rotation.x = -0.139
+      camera.fov = (Math.atan(Math.max(0.39, 0.34 / aspect)) * 360) / PI
+      beast.position.set(0.82, -0.45 + 0.064 * sin(t * 1.6), -10.61)
+      lostHat.position.set(0.82, 0.046 + 0.028 * sin(t * 2.7), -2.31)
+      lostHat.rotation.set(0.05, -0.21 + 0.23 * sin(t * 0.65), 0.105 * sin(t * 1.8))
+    }
+    camera.updateProjectionMatrix()
     const windup = 0.737 + game.power * 0.29
     const swing = mix(windup, 0.206, smooth(elapsed / 0.52))
     const angle = flight ? swing : win ? mix(0.24, 1.036, lift) : stage === 'power' ? windup : 0.737
-    const end = fish.update(t, angle, lift, win, level)
+    const end = fish.update(t, angle, lift * (1 - drop), win && !ending, level, panic, drop)
+    fish.snare(sequence, beast.localToWorld(v(0, -0.87, 1.67)))
+    line.visible = float.visible = !ended && drop < 1
     thread.color.set('#45403b').lerp(reflectedThread, night)
     floatWhite.emissiveIntensity = night * 0.8
     floatRed.emissiveIntensity = night * 0.85
@@ -222,6 +245,7 @@ export function surface(renderer: T.WebGLRenderer) {
         .copy(target)
         .lerp(v(-0.042 + 0.063 * sin(t * 3), 2.56 + 0.07 * cos(t * 5), 0.44), lift)
       float.position.y += sin(PI * lift) * 1.71
+      float.position.add(v(1.37 * drop, -3.12 * drop * drop, -1.62 * drop))
     }
     const b = float.position.clone().sub(end)
     line.position.copy(end).lerp(float.position, 0.5)
@@ -230,7 +254,15 @@ export function surface(renderer: T.WebGLRenderer) {
     hook.rotation.y = t * 1.18
     catchLight.intensity = win ? night * 2.15 : 0
     catchLight.position.copy(float.position).add(v(0.47, 0.1, 1.04))
-    catchModel.root.visible = win
+    if (ending) {
+      catchLight.intensity = 3.08
+      catchLight.position.lerp(fish.mouth().add(v(0.45, 0.58, 0.91)), drop)
+    }
+    if (ended) {
+      catchLight.intensity = 2.1
+      catchLight.position.copy(lostHat.position).add(v(0.4, 0.78, 0.69))
+    }
+    catchModel.root.visible = win && drop < 1
     if (win) {
       catchModel.pose(game.catch.id, t, 1, true)
       catchModel.root.position.copy(float.position).add(v(0.034, -0.694, 0.031))
@@ -253,12 +285,15 @@ export function surface(renderer: T.WebGLRenderer) {
     far.root.rotation.y = 0.35
     far.pose(1, t * 0.64, 0.7, false, fade(level, 0, 1))
     distant(t, fx, -8.25, 1.1 * (1 - first), level)
-    splash(t, target.x, target.z, flight || stage === 'power' ? 1.42 : 0)
+    if (ended) splash(t, lostHat.position.x, lostHat.position.z, 1.68, level)
+    else if (ending)
+      splash(t, 0.34, -3.97, 3.8 * fade(sequence, finale.splash - 0.18, finale.splash + 0.34), level)
+    else splash(t, target.x, target.z, flight || stage === 'power' ? 1.42 : 0)
     stars.forEach((star, i) =>
       star.scale.setScalar(Math.max(0, cos(i * 1.3 + t * 2.71)) ** 9 * (1 - fade(level, 0, 2))),
     )
     water(t, aspect !== lastAspect, level)
     lastAspect = aspect
   }
-  return { scene, camera, update }
+  return { scene, camera, update, fish }
 }

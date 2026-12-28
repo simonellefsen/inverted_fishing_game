@@ -1,4 +1,4 @@
-import type { Game, Stage } from './game'
+import { finale, type Game, type Stage } from './game'
 
 // Short synthesized foley. No remote assets or audio before a user gesture.
 export class Sound {
@@ -9,6 +9,7 @@ export class Sound {
   private due = 0
   private tickDue = 0
   private nextKnock = 0
+  private lastFrame = -1
   muted = false
   unlock() {
     if (this.muted || !window.AudioContext) return
@@ -69,8 +70,60 @@ export class Sound {
     source.start(now)
     source.stop(now + length)
   }
+  private ending(time: number, previous: number) {
+    // Crossed cues only. A pause freezes the audio context, and unmuting
+    // mid-scene never plays all the missed effects at once.
+    const crossed = (cue: number) => previous < cue && time >= cue
+    if (crossed(0)) this.effect(84, 26, 1.3, 0.73, 0, 'triangle')
+    if (crossed(finale.cast)) {
+      this.effect(190, 3400, 1.35, 0.84, 0, 'noise')
+      this.effect(1130, 310, 0.74, 0.11, 0.33)
+    }
+    if (crossed(finale.hook)) {
+      this.effect(3300, 830, 0.29, 0.9, 0, 'noise')
+      this.effect(1580, 1480, 0.54, 0.26)
+      this.effect(158, 37, 0.82, 0.99)
+      this.effect(620, 114, 0.96, 0.34, 0.12, 'triangle')
+    }
+    if (crossed(finale.hook + 0.69)) {
+      this.effect(240, 58, 1.54, 0.74, 0, 'noise')
+      this.effect(102, 48, 1.7, 0.52, 0, 'triangle')
+    }
+    if (crossed(finale.pull)) {
+      this.effect(180, 41, 0.44, 0.9, 0, 'triangle')
+      this.effect(2500, 320, 1.44, 0.52, 0, 'noise')
+      for (let i = 0; i < 14; i++) this.effect(680 + i * 69, 298, 0.09, 0.16, i * 0.075, 'triangle')
+    }
+    if (crossed(finale.splash)) {
+      this.effect(1400, 49, 1.59, 1.64, 0, 'noise')
+      this.effect(92, 23, 1.77, 0.99)
+    }
+    for (const beat of [0, 0.95, 1.74, 2.38, 2.88]) {
+      if (!crossed(finale.underwater + beat)) continue
+      this.effect(94, 32, 0.48, 0.8)
+      this.effect(74, 38, 0.32, 0.55, 0.15)
+      this.effect(205, 96, 0.92, 0.51, 0, 'noise')
+    }
+    if (crossed(finale.lunge)) this.effect(138, 1620, 0.73, 1.08, 0, 'noise')
+    if (crossed(finale.snap)) {
+      this.effect(6400, 220, 0.21, 1.06, 0, 'noise')
+      this.effect(153, 28, 0.43, 0.98, 0, 'triangle')
+    }
+  }
   update(g: Game, deep: boolean) {
-    if (!this.ctx || this.muted || g.paused) return
+    if (g.paused) return
+    const previous = this.lastFrame
+    this.lastFrame = g.stage === 'ending' ? g.elapsed : -1
+    if (!this.ctx || this.muted) return
+    if (g.stage === 'ending') {
+      this.last = g.stage
+      this.ending(g.elapsed, previous)
+      return
+    }
+    if (g.stage === 'ended') {
+      this.last = g.stage
+      return
+    }
     const depth = g.dread / 8
     const night = Math.min(1, g.dread / 6)
     if (g.stage !== this.last) {

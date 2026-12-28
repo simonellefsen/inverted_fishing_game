@@ -1,6 +1,6 @@
 import './style.css'
 import * as T from 'three'
-import { Game, readLog, swimmers } from './game'
+import { Game, readLog, swimmers, finale } from './game'
 import { surface } from './surface'
 import { depths } from './depths'
 import { Sound } from './audio'
@@ -31,7 +31,7 @@ el('view').appendChild(canvas)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFShadowMap
 const dock = surface(renderer)
-const underwater = depths()
+const underwater = depths(dock.fish)
 function resize() {
   renderer.setPixelRatio(
     Math.min(window.devicePixelRatio, 1.75, Math.sqrt(2950000 / (innerWidth * innerHeight))),
@@ -54,6 +54,7 @@ function open(book = false) {
   el('heading').textContent = book ? 'Catch log' : 'Paused'
   el('instructions').hidden = book
   el('journal').hidden = !book
+  el('restart').hidden = game.finalCatch
   el('morning').hidden = game.catchesToday === 0
   if (book) {
     const unique = new Set(game.log.map((c) => c.id))
@@ -81,7 +82,12 @@ el('restart').onclick = () => {
   game.reset()
   close()
 }
-el('morning').onclick = () => {
+el('replay').onclick = () => {
+  sound.unlock()
+  game.replayEnding()
+  el('replay').blur()
+}
+el('morning').onclick = el('again').onclick = () => {
   game.newMorning()
   try {
     localStorage.setItem(dawnKey, String(game.log.length))
@@ -105,7 +111,12 @@ el('sound').onclick = () => {
 }
 let pointer: number | undefined
 window.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || game.paused || !e.isPrimary || (e.target as Element).closest('nav,dialog'))
+  if (
+    e.button !== 0 ||
+    game.paused ||
+    !e.isPrimary ||
+    (e.target as Element).closest('nav,dialog,#finale')
+  )
     return
   e.preventDefault()
   sound.unlock()
@@ -143,7 +154,8 @@ window.addEventListener('keyup', (e) => {
 })
 function blur() {
   game.interrupt()
-  if (!['ready', 'lost', 'caught'].includes(game.stage)) open()
+  if (!['ready', 'lost', 'ended'].includes(game.stage) && (game.stage !== 'caught' || game.finalCatch))
+    open()
 }
 window.addEventListener('blur', blur)
 document.addEventListener('visibilitychange', () => {
@@ -165,7 +177,9 @@ function ui(deep: boolean) {
     bite: 'Hook!',
     reel: warning ? (held ? 'Release!' : 'Ease off…') : held ? 'Reeling…' : 'Hold to reel',
     land: 'Reeling in…',
-    caught: 'Cast again',
+    caught: game.finalCatch ? game.lastWords : 'Cast again',
+    ending: 'The creature hooks the angler and drags the fish beneath the surface.',
+    ended: 'The end. You were the bait.',
     lost: 'Try again',
   }
   const label = labels[stage]
@@ -186,9 +200,13 @@ function ui(deep: boolean) {
   world.classList.toggle('twilight', game.dread >= 2.5)
   world.classList.toggle('midnight', game.dread >= 4.5)
   cast.classList.toggle('pressed', held)
+  world.classList.toggle('blackout', stage === 'ending' && game.elapsed >= finale.snap)
+  world.classList.toggle('deep', deep)
   if (stage !== previousStage) {
     previousStage = stage
-    el('game').classList.toggle('deep', deep)
+    world.classList.toggle('cinematic', stage === 'ending' || stage === 'ended')
+    el('action').hidden = game.finalCatch
+    el('finale').hidden = stage !== 'ended'
     el('game').classList.toggle('reel', reel)
     el('game').classList.toggle('bite', bite)
     el('mouse').style.display = isTouch || !['ready', 'reel', 'bite'].includes(stage) ? 'none' : ''
@@ -240,7 +258,9 @@ function draw(now: number) {
   previous = now
   if (game.paused) return
   game.tick(dt)
-  const deep = ['sink', 'bite', 'reel'].includes(game.stage)
+  const deep =
+    ['sink', 'bite', 'reel'].includes(game.stage) ||
+    (game.stage === 'ending' && game.elapsed >= finale.underwater)
   const world = deep ? underwater : dock
   world.update(game, innerWidth / innerHeight)
   renderer.render(world.scene, world.camera)

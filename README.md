@@ -16,7 +16,9 @@ Hold the mouse button, touch the screen, or hold **Space**. Use the same control
 
 Press **Esc** for instructions and pause, **L** for the catch log, and **M** to toggle sound. The log stays in the current browser when local storage is available. Sound starts with a player gesture.
 
-Every catch changes the lake. The sun sets over the first six catches, and the water keeps changing after dark. Lost catches don’t advance the day. The lake remembers previous catches, including those from older saves. Choose **Pause → Start a new morning** to play from daylight again and keep your catch log.
+Each catch changes the lake. The sun sets over the first six catches. Land a seventh in the same day to see the ending. Repeat catches count, and missed bites and broken lines don’t.
+
+You can pause the ending with **Esc**. Choose **Replay ending** to watch it again or **Start a new morning** to return to daylight and keep your catch log. Saves with seven or more catches since the last morning open on the end screen.
 
 ## Run locally
 
@@ -42,11 +44,12 @@ The game uses TypeScript, Three.js, Web Audio, and Vite. The characters, scenery
 - [Game rules](src/game.ts) control cast strength, bite timing, line tension, and catches.
 - [The dock scene](src/surface.ts) and [underwater scene](src/depths.ts) share a renderer and use separate cameras.
 - [Atmosphere](src/atmosphere.ts) and [lake encounters](src/haunting.ts) follow the same catch progression as the angler and sound effects.
+- [The ending](src/finale.ts) moves the angler and the creature’s line between scenes. The camera, effects and controls follow the same [game clock](src/game.ts).
 - [Browser controls](src/main.ts) connect input, the HUD, and saved catches to the game.
 - [Unit tests](tests/unit/game.test.ts) exercise the rules without a graphics context.
 
 Run `npm test` for the game tests, `npm run check` for formatting, and `npm run build` for type checking and production packaging.
 
-To check the full loop in a browser, try a short cast and a perfect cast. Miss a bite, snap the line, then land a catch by releasing on each warning. Continue to seven catches and check the sky, water and angler after each one. Reload and verify the catch log and the state of the lake. Start a new morning, then confirm that the original daylight returns and the log survives. Repeat in portrait orientation and pause during a fight.
+To check the full loop in a browser, try a short cast and a perfect cast. Miss a bite, snap the line, then land a catch by releasing on each warning. Continue to seven catches and check the sky, water and angler after each one. Pause as the fish goes under, resume, and wait for the end screen. Reload, replay the ending, and verify that the log still holds seven catches. Start a new morning, then confirm that the original daylight returns and the log survives. Repeat in portrait orientation and pause during a fight.
 
 Three.js is distributed under the MIT license. Fredoka and Lilita One are distributed under the SIL Open Font License 1.1.

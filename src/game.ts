@@ -63,11 +63,36 @@ export const swimmers = [
   },
 ]
 export type Catch = { id: number; length: number; mass: number }
-export type Stage = 'ready' | 'power' | 'flight' | 'sink' | 'bite' | 'reel' | 'land' | 'caught' | 'lost'
+export type Stage =
+  | 'ready'
+  | 'power'
+  | 'flight'
+  | 'sink'
+  | 'bite'
+  | 'reel'
+  | 'land'
+  | 'caught'
+  | 'lost'
+  | 'ending'
+  | 'ended'
 export type Loss = 'Too soon!' | 'Got away!' | 'Line snapped!'
 export const flightTime = 0.88,
   diveTime = 3.45,
   landingTime = 1.6
+
+// Seconds on the game clock. The camera, sound and controls all pause together.
+export const finale = {
+  catchNumber: 7,
+  warning: 2.45,
+  cast: 0.65,
+  hook: 1.65,
+  pull: 3.65,
+  splash: 4.93,
+  underwater: 5.38,
+  lunge: 9.18,
+  snap: 9.68,
+  finish: 11.5,
+} as const
 
 export function readLog(input: string | null): Catch[] {
   try {
@@ -87,10 +112,9 @@ export function readLog(input: string | null): Catch[] {
   return []
 }
 
-// The first six catches each get a full beat. Subsequent catches draw the
-// creature closer without driving any scene or audio parameter out of range.
-export function nightfall(count: number) {
-  return count <= 6 ? count : 8 - 12 / count
+// The last landing brings the creature all the way to the dock.
+function nightfall(count: number) {
+  return count < finale.catchNumber ? count : 8
 }
 
 const warnings = [
@@ -100,9 +124,6 @@ const warnings = [
   '“I can feel it breathing under the dock.”',
   '“We were the bait.”',
   '“It’s holding the other end of your line.”',
-  '“How long have you had those teeth?”',
-  '“That’s your shadow down there.”',
-  '“It knows how to pull you in now.”',
 ]
 
 export class Game {
@@ -123,6 +144,13 @@ export class Game {
   constructor(log: Catch[] = [], dawn = 0) {
     this.log = log
     this.dawn = Number.isSafeInteger(dawn) && dawn >= 0 && dawn <= log.length ? dawn : 0
+    if (this.finalCatch) {
+      this.catch = log.at(-1)!
+      this.set('ended')
+    }
+  }
+  get finalCatch() {
+    return this.catchesToday >= finale.catchNumber
   }
   get catchesToday() {
     return this.log.length - this.dawn
@@ -137,11 +165,14 @@ export class Game {
   get lastWords() {
     const n = this.catchesToday
     if (n < 2) return swimmers[this.catch.id].quote
-    return warnings[n <= 6 ? n - 2 : 5 + ((n - 7) % (warnings.length - 5))]
+    return warnings[Math.min(n - 2, warnings.length - 1)]
+  }
+  replayEnding() {
+    if (this.stage === 'ended') this.set('ending')
   }
   newMorning() {
-    this.reset()
     this.dawn = this.log.length
+    this.reset()
     this.lastLanding = -Infinity
   }
   get perfect() {
@@ -162,6 +193,7 @@ export class Game {
     this.held = false
   }
   reset() {
+    if (this.finalCatch) return
     this.set('ready')
     this.power = this.tension = this.progress = this.slack = 0
   }
@@ -246,6 +278,12 @@ export class Game {
           this.progress = 1
           this.set('land')
         }
+        break
+      case 'caught':
+        if (this.finalCatch && this.elapsed >= finale.warning) this.set('ending')
+        break
+      case 'ending':
+        if (this.elapsed >= finale.finish) this.set('ended')
         break
       case 'land':
         if (this.elapsed >= landingTime) {

@@ -12,10 +12,13 @@ import {
   sin,
   cos,
   smooth,
+  tau,
+  v,
   type Point,
 } from './shape'
 import { fade, shallows } from './atmosphere'
-import { Game, diveTime } from './game'
+import { Game, diveTime, finale } from './game'
+import type { Quarry } from './finale'
 import { lure, swimmer } from './swimmer'
 
 const vertexShader = `
@@ -50,6 +53,40 @@ void main() {
   #include <colorspace_fragment>
 }`
 
+// A second set of teeth unfolds from the darkness behind the grin.
+function throat(gape: T.Group) {
+  const recess = group(gape, 0, -1.47, -0.05)
+  for (let row = 0; row < 3; row++) {
+    const rowGroup = group(recess, 0, 0, -0.04 * row)
+    const radius = 1 - row * 0.23
+    ball(
+      rowGroup,
+      ['#500b1a', '#2e0718', '#080210'][row],
+      0,
+      0,
+      -0.12 + row * 0.08,
+      radius,
+      radius,
+      0.07,
+    )
+    for (let i = 0; i < 34; i++) {
+      const a = ((i + 0.5 * row) * tau) / 34
+      const length = radius * (0.78 + 0.07 * sin(i * 3.47))
+      rod(
+        rowGroup,
+        ['#ec6045', '#a52533', '#660e23'][row],
+        [radius * cos(a), radius * sin(a), 0],
+        [length * cos(a + 0.056), length * sin(a + 0.056), 0.065],
+        0.087 * radius,
+        0.002,
+        5,
+      )
+    }
+  }
+  bake(recess, false)
+  return recess
+}
+
 // The shadow climbs out of the silt as the struggling swimmer gets closer.
 function watcher(scene: T.Scene) {
   const root = group(scene)
@@ -73,6 +110,9 @@ function watcher(scene: T.Scene) {
     }
   }
   const gape = group(root, 0, -0.124, 0.029)
+  const maw = throat(gape)
+  const upper = group(gape),
+    lower = group(gape)
   const grin = (n: number) => -0.707 + n * n * 0.84
   const bottom = (n: number) => -2.37 + n * n * 2.5
   const lip: Point[] = [],
@@ -84,16 +124,18 @@ function watcher(scene: T.Scene) {
       b = bottom(f)
     lip.push([x, a, 0])
     jaw.push([x, b, 0])
-    rod(gape, voidColor, [x, a, -0.08], [x, b, -0.08], 0.22, 0.19, 7)
+    rod(gape, voidColor, [x, a, -0.29], [x, b, -0.29], 0.22, 0.19, 7)
     const length = (1.03 - f * f) * (0.81 + 0.27 * sin(i * 8))
-    rod(gape, enamel, [x, a, 0.04], [x * 0.93, a - length, 0.085], 0.171, 0.005, 5)
-    rod(gape, enamel, [x, b, 0.04], [x * 0.96, b + length * 0.68, 0.066], 0.158, 0.006, 5)
+    rod(upper, enamel, [x, a, 0.04], [x * 0.93, a - length, 0.085], 0.171, 0.005, 5)
+    rod(lower, enamel, [x, b, 0.04], [x * 0.96, b + length * 0.68, 0.066], 0.158, 0.006, 5)
   }
-  curve(gape, hide, lip, 0.096)
-  curve(gape, hide, jaw, 0.112)
+  curve(upper, hide, lip, 0.096)
+  curve(lower, hide, jaw, 0.112)
   const fire = new T.Color('#ff9f45'),
     teeth = new T.Color('#ffc18c')
   return (time: number, closeness: number, aspect: number, level: number) => {
+    maw.visible = false
+    upper.position.y = lower.position.y = 0
     const darkness = fade(level, 1, 6)
     hide.color.set('#011424').lerp(voidColor.color, darkness)
     gape.scale.y = 1 + 0.22 * darkness * sin(time * 2.7)
@@ -108,10 +150,11 @@ function watcher(scene: T.Scene) {
     for (const eye of pupils) eye.position.y = -0.062 + 0.07 * cos(2 * time)
     iris.color.set('#244152').lerp(fire, smooth((closeness - 0.73) * 4 + darkness * 0.56))
     enamel.color.set('#021424').lerp(teeth, smooth((closeness - 0.69) * 3) * (0.29 + 0.71 * darkness))
+    return { root, gape, upper, lower, maw }
   }
 }
 
-export function depths() {
+export function depths(angler: Quarry) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(42, 1, 0.04, 45)
   const light = new T.DirectionalLight('#ddfff9', 2.4)
@@ -193,6 +236,7 @@ export function depths() {
   function update(game: Game, aspect: number) {
     const t = game.clock,
       elapsed = game.elapsed
+    const ending = game.stage === 'ending'
     const reeling = game.stage === 'reel'
     const progress = reeling ? game.progress : 0
     const dip = game.stage === 'sink' ? smooth(elapsed / diveTime) : 1
@@ -201,7 +245,12 @@ export function depths() {
     const level = game.dread
     const night = fade(level, 0, 6)
     const close = fade(level, 1, 7) * 0.78
-    haunt(t, mix(fear * (0.82 + 0.18 * fade(level, 0, 2)), 1, close), aspect, level)
+    const monster = haunt(
+      t,
+      ending ? 1 : mix(fear * (0.82 + 0.18 * fade(level, 0, 2)), 1, close),
+      aspect,
+      level,
+    )
     bg.uniforms.level.value = level
     shallows(fog.color, level)
     fog.density = 0.087 - night * 0.042
@@ -209,6 +258,7 @@ export function depths() {
     back.color.set('#48eafa').lerp(rim, night)
     bits.material.color.set('#83d5cc').lerp(silt, night)
     shadow.color.set('#022134').lerp(nightShadow, night)
+    bubble.emissive.set(ending ? '#ff8768' : '#000000')
     bubble.color.set('#80eed6').lerp(rim, night)
     camera.aspect = aspect
     const narrow = Math.min(1, aspect / 0.99)
@@ -219,6 +269,59 @@ export function depths() {
     )
     camera.updateProjectionMatrix()
     bg.uniforms.time.value = t
+    victim.root.visible = hook.visible = line.visible = !ending
+    for (const other of others) other.root.visible = !ending
+    if (ending) {
+      const { root, gape, upper, lower, maw } = monster
+      const entry = fade(elapsed, finale.underwater - 0.24, finale.underwater + 0.86)
+      const drag = fade(elapsed, finale.underwater + 0.69, finale.lunge + 0.15)
+      const rush = fade(elapsed, finale.lunge, finale.snap)
+      const clampDown = fade(elapsed, finale.snap - 0.16, finale.snap)
+      const open = fade(elapsed, finale.underwater + 1.6, finale.lunge)
+      const scale = root.scale.x
+      // The teeth start on either side of the line, then close around it.
+      gape.scale.y = 1
+      upper.position.y = open * 0.68 - clampDown * 0.98
+      lower.position.y = -open * 0.54 + clampDown * 0.98
+      maw.visible = open > 0
+      maw.scale.set(2.36 * open, open * (1.04 + 0.06 * sin(t * 7)) * (1 - clampDown), 1)
+      const jaws = gape.localToWorld(v(0, -1.47, 0))
+      const size = mix(0.64, 0.44, drag) * Math.max(0.76, narrow)
+      angler.attach(scene, size)
+      const { fish, cap } = angler
+      cap.visible = false
+      fish.position.set(
+        -0.62 * narrow + 0.14 * sin(t * 4),
+        mix(2.42, 0.05, entry) + 0.084 * sin(t * 6),
+        0.34,
+      )
+      fish.position.lerp(jaws.clone().add(v(-0.48 * size, 0.22, 0.72)), drag)
+      fish.rotation.set(
+        0.28 * sin(t * 8),
+        -0.66 + 0.23 * sin(t * 6),
+        -0.84 + 0.6 * entry + 0.19 * sin(t * 12) - 0.58 * drag,
+      )
+      angler.update(t, 0, 0, false, level, 1, 1)
+      angler.rig.visible = rush < 0.54
+      root.position.z = mix(root.position.z, camera.position.z - 1.42 * scale, rush)
+      root.position.y += 1.55 * scale * rush
+      angler.snare(elapsed, gape.localToWorld(v(1.35 * (1 - drag), -1.47, 0)))
+      camera.position.y -= 1.09 * scale * drag * (1 - rush)
+      camera.position.z -= 0.74 * drag * (1 - rush)
+      lamp.position.copy(angler.mouth()).add(v(0.26, 0.13, 0.53))
+      lamp.intensity = 0.56
+      bits.position.set(0, 0.31 * sin(t), -0.21)
+      bubbles.forEach(({ b, x, speed }, i) => {
+        const plume = i < 18
+        const rise = ((elapsed - finale.underwater) * speed * 1.6 + i * 0.54) % 4
+        b.position.set(
+          plume ? fish.position.x + x + 0.32 * sin(i + t * 2) : x,
+          rise + (plume ? fish.position.y : -2),
+          plume ? fish.position.z + 0.48 * sin(i) : sin(i),
+        )
+      })
+      return
+    }
     const x = (0.5 + (1 - dip) * 0.71) * narrow + 0.075 * sin(t * 2.9)
     const y = 2.76 - 1.955 * dip + (bite ? -0.31 + 0.095 * sin(elapsed * 13) : 0) + 0.34 * progress
     hook.position.set(x, y, 0)

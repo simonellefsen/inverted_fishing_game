@@ -562,6 +562,126 @@ blockquote {
     left: 10px;
   }
 }
+
+.cinematic h1 {
+  opacity: 0;
+}
+.cinematic nav {
+  z-index: 1;
+  opacity: 0.44;
+  transition: opacity 0.2s;
+}
+.cinematic:has(#finale[hidden]) #book {
+  display: none;
+}
+.cinematic:has(#finale:not([hidden])) nav,
+.cinematic nav:hover,
+.cinematic nav:focus-within {
+  opacity: 1;
+}
+.cinematic.midnight #shade {
+  background: radial-gradient(ellipse at 50% 50%, transparent 34%, #060210ba 96%);
+  box-shadow: inset 0 0 13vmax #06020c66;
+}
+.cinematic.blackout #shade {
+  background: #050209;
+}
+.cinematic.blackout nav {
+  opacity: 0;
+}
+@keyframes surface-again {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+#finale {
+  animation: surface-again 1.3s ease-out;
+  position: absolute;
+  inset: 0;
+  color: #fff1cf;
+  pointer-events: none;
+  background: linear-gradient(#050209eb, #09020a55 40%, transparent 55%, #05020adc 90%);
+  text-align: center;
+}
+#finale header,
+#finale > div {
+  position: absolute;
+  width: 100%;
+  left: 0;
+}
+#finale header {
+  top: 14%;
+}
+#finale span {
+  font-size: clamp(13px, 2.1vh, 20px);
+  text-transform: uppercase;
+  letter-spacing: 0.43em;
+  padding-left: 0.43em;
+  color: #ffb075;
+}
+#finale h2 {
+  margin: 0.13em 0;
+  font:
+    400 min(10vw, 10.2vh)/1 'Lilita One',
+    sans-serif;
+  letter-spacing: -0.02em;
+  color: #fff1cf;
+  text-shadow:
+    0 0.044em #ce351b,
+    0 0.082em #6b091e,
+    0 0.11em 0.38em #13010b;
+}
+#finale > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2vw, 26px);
+  bottom: max(8%, env(safe-area-inset-bottom));
+}
+#finale button {
+  pointer-events: auto;
+  border-radius: 100px;
+  padding: 0.65em 1.22em;
+  font:
+    400 clamp(18px, 3vh, 28px)/1 'Lilita One',
+    sans-serif;
+}
+#again {
+  color: #320d1c;
+  border-color: #350a16;
+  background: linear-gradient(#ffde98, #ff8352);
+  box-shadow:
+    inset 0 3px #ffe2aa,
+    inset 0 -4px #ab3e36,
+    0 5px #130b1b;
+}
+#replay {
+  background: #1b0d1b;
+  border: 2px solid #963445;
+}
+@media (max-width: 510px) and (min-height: 501px) {
+  #finale > div {
+    flex-direction: column;
+    bottom: 6%;
+  }
+  #finale header {
+    top: 22%;
+  }
+}
+@media (max-height: 430px) {
+  #finale header {
+    top: 18%;
+  }
+  #finale > div {
+    bottom: 5%;
+  }
+  #finale button {
+    font-size: min(4vw, 17px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Game, diveTime, flightTime, landingTime, readLog, swimmers } from '../../src/game.ts'
+import { Game, finale, diveTime, flightTime, landingTime, readLog, swimmers } from '../../src/game.ts'
 
 function cast(power = 0.75, game = new Game()) {
   game.press()
@@ -130,19 +130,85 @@ test('nightfall follows catches, including repeats, even if the player immediate
   const game = new Game()
   assert.equal(game.dread, 0)
   const lines = new Set()
-  for (let i = 1; i <= 12; i++) {
+  for (let i = 1; i <= 6; i++) {
     const previous = game.dread
     land(bite(0.76, game))
     lines.add(game.lastWords)
     assert.equal(game.catchesToday, i)
     assert.ok(game.dread > previous && game.dread < 8)
-    if (i <= 6) assert.equal(game.dread, i)
+    assert.equal(game.dread, i)
     game.press()
     const saved = new Game(readLog(JSON.stringify(game.log)))
     assert.equal(game.dread, saved.dread)
   }
-  assert.ok(lines.size >= 9)
+  assert.equal(lines.size, 6)
   assert.equal(new Set(game.log.map((c) => c.id)).size, 2)
+})
+test('only landing the seventh catch starts the ending and cast input cannot skip it', () => {
+  const g = new Game()
+  g.replayEnding()
+  for (let i = 0; i < 6; i++) {
+    land(bite(0.75, g))
+    g.press()
+  }
+  bite(0.75, g)
+  g.tick(g.biteWindow)
+  assert.equal(g.finalCatch, false)
+  g.press()
+  reelIn(bite(0.75, g))
+  assert.equal(g.catchesToday, 6)
+  g.tick(landingTime)
+  assert.equal(g.catchesToday, 7)
+  assert.match(g.lastWords, /other end/)
+  g.press()
+  g.tick(finale.warning - 0.01)
+  assert.equal(g.stage, 'caught')
+  assert.equal(g.dread, 8)
+  g.tick(0.02)
+  assert.equal(g.stage, 'ending')
+  g.tick(finale.hook)
+  g.paused = true
+  g.tick(30)
+  assert.equal(g.elapsed, finale.hook)
+  g.paused = false
+  g.reset()
+  g.press()
+  g.tick(finale.underwater - finale.hook)
+  assert.equal(g.stage, 'ending')
+  g.tick(finale.finish - finale.underwater)
+  assert.equal(g.stage, 'ended')
+  g.press()
+  g.tick(30)
+  assert.equal(g.stage, 'ended')
+  assert.equal(g.log.length, 7)
+})
+
+test('old and completed saves can replay the ending or fish another day without losing catches', () => {
+  const entry = { id: 2, length: 25, mass: 258 }
+  for (const n of [7, 12]) {
+    const g = new Game(Array(n).fill(entry))
+    assert.equal(g.stage, 'ended')
+    assert.deepEqual(g.catch, entry)
+    assert.equal(g.dread, 8)
+    g.replayEnding()
+    assert.equal(g.stage, 'ending')
+    g.tick(finale.finish)
+    assert.equal(g.stage, 'ended')
+    assert.equal(g.log.length, n)
+    g.newMorning()
+    assert.equal(g.stage, 'ready')
+    assert.equal(g.dread, 0)
+    land(bite(0.75, g))
+    const saved = new Game(g.log, n)
+    assert.equal(saved.catchesToday, 1)
+    assert.equal(saved.stage, 'ready')
+    assert.equal(saved.log.length, n + 1)
+    const sixth = new Game(g.log, n - 5)
+    reelIn(bite(0.75, sixth))
+    sixth.tick(landingTime)
+    sixth.tick(finale.warning)
+    assert.equal(sixth.stage, 'ending')
+  }
 })
 test('the change begins on landing and continues across the next cast, respecting pause', () => {
   const game = bite()

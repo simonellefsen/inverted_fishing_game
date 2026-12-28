@@ -211,7 +211,7 @@ function leviathan(scene: T.Scene) {
   return (time: number, level: number) => {
     const rise = fade(level, 4.04, 5.84)
     root.visible = rise > 0
-    if (!root.visible) return
+    if (!root.visible) return root
     const approach = fade(level, 6, 8)
     root.position.set(
       -0.36,
@@ -222,6 +222,7 @@ function leviathan(scene: T.Scene) {
     for (const eye of eyes) eye.position.y = 0.79 + 0.073 * sin(time * 0.94)
     for (const { coil, s } of fins)
       coil.rotation.z = s * (0.14 * sin(time * 1.47 + s) + 0.27 * cos(time * 0.7))
+    return root
   }
 }
 
@@ -249,14 +250,15 @@ export function hauntLake(scene: T.Scene) {
     new T.PointsMaterial({ color: '#ffad72', size: 0.034, transparent: true, depthWrite: false }),
   )
   scene.add(ash)
-  return (time: number, level: number) => {
-    monster(time, level)
-    for (const figure of figures) figure(time, level)
+  return (time: number, level: number, ended: boolean) => {
+    const beast = monster(time, level)
+    for (const figure of figures) figure(time, ended ? 0 : level)
     ash.visible = level > 2.51
-    if (!ash.visible) return
+    if (!ash.visible) return beast
     points.setDrawRange(0, Math.floor(320 * fade(level, 2.51, 7.6)))
     ash.material.opacity = 0.62 + 0.21 * sin(time * 1.73)
     ash.position.set(0.68 * sin(time * 0.75), sin(time * 0.61), 0)
     ash.rotation.z = 0.14 * cos(time * 0.83)
+    return beast
   }
 }

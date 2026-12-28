@@ -86,7 +86,8 @@ function grin(parent: T.Object3D) {
     if (i < 4 && i > -5)
       rod(lower, enamel, point(t + 0.08, 1, 0.025), point(t + 0.08, 0.6, 0.03), 0.06, 0.002, 6)
   }
-  return (level: number) => {
+  return (level: number, scared: boolean) => {
+    smile.visible = !scared
     const grown = fade(level, 3, 5.5)
     lower.visible = grown > 0
     lower.position.y = -0.088 * (1 - grown)
@@ -95,7 +96,7 @@ function grin(parent: T.Object3D) {
   }
 }
 
-function hat(parent: T.Object3D) {
+export function hat(parent: T.Object3D) {
   const h = group(parent, 0.0, 0.912, 0)
   h.scale.set(1.05, 1.26, 1.04)
   h.rotation.z = 0.12
@@ -197,30 +198,16 @@ function tackle(parent: T.Object3D) {
 }
 
 export function angler(scene: T.Scene) {
-  const fish = group(scene, -2.36, 1.66, 0.61)
-  fish.rotation.y = -0.336
+  const rig = group(scene)
+  const fish = group(rig)
   const torso = group(fish)
   body(torso)
   const teeth = grin(torso)
   const cap = hat(torso)
-  // Beyond the sixth catch, an identical line descends for the angler.
-  const snare = group(scene)
-  rod(snare, '#180b18', [0, 0.11, 0], [0, 9, 0], 0.011)
-  ball(snare, flat('#ff3921'), 0, 0.47, 0, 0.088, 0.134, 0.088)
-  const coldSteel = flat('#d0968a')
-  ring(snare, coldSteel, 0, 0.12, 0, 0.048, 0.014)
-  curve(
-    snare,
-    coldSteel,
-    [
-      [0, 0.091, 0],
-      [0, -0.116, 0],
-      [0.103, -0.187, 0],
-      [0.186, -0.094, 0],
-    ],
-    0.02,
-  )
-  rod(snare, coldSteel, [0.186, -0.11, 0], [0.17, 0.064, 0], 0.027, 0.001)
+  const gasp = group(torso, 1.065, -0.23, 0)
+  ball(gasp, '#f97919', 0, 0, 0, 0.135, 0.286, 0.485)
+  ball(gasp, flat('#25061a'), 0.048, 0, 0, 0.108, 0.242, 0.434)
+  ball(gasp, '#ff4445', 0.103, -0.124, 0, 0.048, 0.086, 0.26)
   const tail = group(torso, -0.88, 0, 0)
   for (const s of [-1, 1]) {
     const fin = group(tail, -0.12, 0.04, 0)
@@ -233,7 +220,7 @@ export function angler(scene: T.Scene) {
     ball(torso, red, -0.45 - i * 0.13, 0.67 - i * 0.085, 0, 0.164, 0.32 - i * 0.036, 0.079).rotation.z =
       0.66
   }
-  const eyes: T.Group[] = []
+  const eyes: { eye: T.Group; iris: T.Mesh }[] = []
   const sclera = new T.MeshStandardMaterial({ color: '#fffbea' })
   const glints = flat('#fffff5'),
     pupil = flat('#ff7326')
@@ -242,10 +229,10 @@ export function angler(scene: T.Scene) {
   for (const s of [-1, 1]) {
     const eye = group(torso, 0.68, 0.362, s * 0.602)
     eye.rotation.y = -s * 0.85
-    eyes.push(eye)
     ball(eye, red, -0.063, 0.008, 0, 0.278, 0.365, 0.36)
     ball(eye, sclera, 0, 0, 0, 0.275, 0.329, 0.32)
-    ball(eye, ink, 0.211, -0.028, -s * 0.086, 0.094, 0.207, 0.185)
+    const iris = ball(eye, ink, 0.211, -0.028, -s * 0.086, 0.094, 0.207, 0.185)
+    eyes.push({ eye, iris })
     const socket = group(eye, 0, 0, 0)
     ball(socket, glints, 0.302, 0.058, -s * 0.074, 0.048)
     ball(socket, glints, 0.295, -0.108, -s * 0.009, 0.019)
@@ -302,17 +289,29 @@ export function angler(scene: T.Scene) {
     for (let i = 0; i < 3; i++)
       ball(side, orange, 0.995, -1.23, 0.26 + i * 0.102, 0.295, 0.111, 0.077).rotation.z = 0.2
   }
-  const { pivot, tip, crank } = tackle(scene)
+  const { pivot, tip, crank } = tackle(rig)
   const arms = [-1, 1].map((s) => {
-    const fin = group(scene)
+    const fin = group(rig)
     ball(fin, red, 0, 0, 0, 0.188, 0.54, 0.145)
     for (let i = -1; i <= 1; i++)
       ball(fin, orange, 0.098 * i, 0.096, 0.068, 0.074, 0.435, 0.081).rotation.z = i * 0.116
     return { fin, s }
   })
-  function update(time: number, angle: number, joy: number, reeling: boolean, level: number) {
-    const gaze = fade(level, 2.4, 5.2)
-    teeth(level)
+  function update(
+    time: number,
+    angle: number,
+    joy: number,
+    reeling: boolean,
+    level: number,
+    panic = 0,
+    drop = 0,
+  ) {
+    const gaze = fade(level, 2.4, 5.2) * (1 - panic)
+    gasp.visible = panic > 0.3
+    gasp.scale.y = 1 + 0.12 * sin(time * 15)
+    teeth(level, gasp.visible)
+    sclera.emissive.set('#ffeabf')
+    sclera.emissiveIntensity = panic * 0.86
     sclera.color.set('#fffbea').lerp(black, gaze)
     for (const { socket, stare } of sockets) {
       socket.scale.setScalar(1 - gaze)
@@ -321,26 +320,39 @@ export function angler(scene: T.Scene) {
     const bounce = sin(time * 13) * joy
     torso.position.y = 0.024 * sin(time * 2.7) + bounce * 0.058
     torso.rotation.z = 0.012 * sin(2 * time) + joy * 0.125 + bounce * 0.035
-    tail.rotation.y = 0.4 * sin(time * (3 + joy * 9))
+    tail.rotation.y = 0.4 * sin(time * (3 + joy * 9)) + panic * 0.54 * sin(time * 18)
+    tail.rotation.z = panic * 0.36 * sin(time * 15)
     cap.rotation.z = 0.115 + 0.03 * sin(time * 2.7) + 0.09 * bounce
-    snare.visible = level > 6
-    if (snare.visible) {
-      snare.position.copy(cap.localToWorld(v(0.44, 0.398, 0.18)))
-      snare.position.y += (1 - fade(level, 6, 6.83)) * 2.8
-    }
     const blink = Math.min(1, Math.abs(((time + 1) % 4.8) - 0.16) * 9)
-    eyes.forEach((e) => (e.scale.y = Math.max(0.08, blink - joy * 0.28) * (1 - gaze) + gaze))
-    pivot.position.set(-0.754, 1.264 + torso.position.y + joy * 0.16, 0.946)
-    pivot.rotation.set(0, 0.73, angle + 0.012 * sin(time * 2.4), 'YXZ')
+    for (const { eye, iris } of eyes) {
+      eye.scale.y = panic > 0 ? 1 + panic * 0.12 : Math.max(0.08, blink - joy * 0.28) * (1 - gaze) + gaze
+      iris.scale.set(0.094, 0.207 - panic * 0.124, 0.185 - panic * 0.117)
+      iris.position.x = 0.211 + panic * 0.014
+    }
+    pivot.visible = drop < 1
+    pivot.position.set(
+      -0.754 + drop * 1.6,
+      1.264 + torso.position.y + joy * 0.16 - 2.65 * drop * drop,
+      0.946 - drop * 2,
+    )
+    pivot.rotation.set(0, 0.73, angle + 0.012 * sin(time * 2.4) - drop * 1.49, 'YXZ')
     if (reeling) crank.rotation.z = time * 19
     arms.forEach(({ fin, s }) => {
       const a = torso.localToWorld(v(-0.035, -0.44, 0.785 * s))
       const b = pivot.localToWorld(v(s > 0 ? -0.237 : 0.312, 0, s * 0.035))
+      if (drop > 0) {
+        const flail = time * 12 + s * 1.65
+        b.lerp(
+          torso.localToWorld(v(-0.32 + 0.46 * sin(flail), -0.24 + 0.69 * sin(flail + 1.6), 1.42 * s)),
+          Math.min(1, drop * 4),
+        )
+      }
       fin.position.copy(a).lerp(b, 0.5)
-      fin.scale.y = a.distanceTo(b) * 1.03
+      fin.scale.set(fish.scale.x, a.distanceTo(b) * 1.03, fish.scale.x)
       fin.quaternion.setFromUnitVectors(v(0, 1, 0), b.sub(a).normalize())
     })
     return tip.getWorldPosition(v())
   }
-  return { update }
+  const mouth = () => torso.localToWorld(v(1.124, -0.267, 0.362))
+  return { rig, fish, cap, mouth, update }
 }
