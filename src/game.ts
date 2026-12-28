@@ -70,6 +70,7 @@ export type Stage =
   | 'sink'
   | 'bite'
   | 'reel'
+  | 'rescued'
   | 'land'
   | 'caught'
   | 'lost'
@@ -77,10 +78,12 @@ export type Stage =
   | 'ended'
   | 'escape'
   | 'escaped'
-export type Loss = 'Too soon!' | 'Got away!' | 'Line snapped!'
+export type Loss = 'Too soon!' | 'Got away!' | 'Line snapped!' | 'Rescued!'
 export const flightTime = 0.88,
   diveTime = 3.45,
-  landingTime = 1.6
+  landingTime = 1.6,
+  rescueTime = 1.85,
+  tankSize = 7
 
 // Seconds on the game clock. The camera, sound and controls all pause together.
 export const finale = {
@@ -141,6 +144,8 @@ export class Game {
   tension = 0
   progress = 0
   slack = 0
+  rescue = 0
+  touch = false
   held = false
   paused = false
   loss: Loss = 'Got away!'
@@ -161,12 +166,19 @@ export class Game {
   get finished() {
     return this.stage === 'ended' || this.stage === 'escaped'
   }
+  // More time for a thumb to reach the cut control.
+  get cutStart() {
+    return finale.cutStart - (this.touch ? 0.18 : 0)
+  }
+  get cutEnd() {
+    return finale.cutEnd + (this.touch ? 0.22 : 0)
+  }
   get canCut() {
     return (
       this.stage === 'ending' &&
       !this.attemptedCut &&
-      this.elapsed >= finale.cutStart &&
-      this.elapsed < finale.cutEnd
+      this.elapsed >= this.cutStart &&
+      this.elapsed < this.cutEnd
     )
   }
   get finalCatch() {
@@ -174,6 +186,20 @@ export class Game {
   }
   get catchesToday() {
     return this.log.length - this.dawn
+  }
+  get tankCount() {
+    return Math.max(1, Math.ceil(this.log.length / tankSize))
+  }
+  tank(page = 0) {
+    const end = this.log.length - page * tankSize
+    return end > 0 ? this.log.slice(Math.max(0, end - tankSize), end) : []
+  }
+  get helperId() {
+    return (this.catch.id + 1 + (this.catchesToday % 5)) % swimmers.length
+  }
+  get help() {
+    if (this.stage === 'rescued') return 1
+    return this.stage === 'reel' && this.catchesToday % 2 === 0 ? clamp((this.elapsed - 0.18) / 1.22) : 0
   }
   get dread() {
     const n = this.catchesToday
@@ -199,7 +225,7 @@ export class Game {
     return this.power >= 0.68 && this.power <= 0.86
   }
   get biteWindow() {
-    return this.perfect ? 2.45 : 1.75
+    return (this.perfect ? 2.45 : 1.75) + (this.touch ? 0.45 : 0)
   }
   get distance() {
     return 4 + this.power * 11
@@ -219,11 +245,16 @@ export class Game {
   reset() {
     if (this.finalCatch) return
     this.set('ready')
-    this.power = this.tension = this.progress = this.slack = 0
+    this.power = this.tension = this.progress = this.slack = this.rescue = 0
   }
   private lose(reason: Loss) {
     this.loss = reason
     this.set('lost')
+  }
+  tap() {
+    if (this.paused) return
+    if (this.held) this.release()
+    else this.press()
   }
   press() {
     if (this.paused || this.held) return
@@ -307,12 +338,23 @@ export class Game {
           this.progress = Math.max(0, this.progress - dt * 0.048)
           this.slack = this.tension === 0 ? this.slack + dt : 0
         }
-        if (this.tension >= 1) this.lose('Line snapped!')
+        // A rescuer needs sustained slack to unhook their friend. Reeling
+        // undoes that work, leaving room to ease off during normal pulls.
+        if (this.help === 1) {
+          const pulling = !this.held && this.tension < 0.18
+          this.rescue = clamp(this.rescue + dt * (pulling ? 0.69 : -1.45))
+          if (pulling) this.progress = Math.max(0, this.progress - dt * 0.06)
+        }
+        if (this.rescue >= 1) this.set('rescued')
+        else if (this.tension >= 1) this.lose('Line snapped!')
         else if (this.slack > 3.1) this.lose('Got away!')
         else if (this.progress >= 1) {
           this.progress = 1
           this.set('land')
         }
+        break
+      case 'rescued':
+        if (this.elapsed >= rescueTime) this.lose('Rescued!')
         break
       case 'caught':
         if (this.finalCatch && this.elapsed >= finale.warning) this.set('ending')

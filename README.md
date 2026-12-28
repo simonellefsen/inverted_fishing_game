@@ -2,23 +2,29 @@
 
 You’re a fish with a bucket hat, a sunny spot on the dock, and a very sharp hook. Six people are swimming in the lake.
 
-![A grinning orange angler fishing for tiny swimmers on a sunny lake](docs/assets/dock.png)
+![A grinning orange angler beside a glass tank on a sunny dock](docs/assets/dock.png)
 
 ## Play
 
 [Play Fishing Inversion in your browser](https://fishing-inversion.onrender.com/)
 
-Hold the mouse button, touch the screen, or hold **Space**. Use the same control for the whole round.
+**On a phone**, tap once to charge a cast and again to release it. When the lure dips, tap again to hook the swimmer. The reel starts automatically. Tap to ease off when the line pulls, then tap to reel again. The pause menu lets you switch to hold controls.
+
+**With a mouse or keyboard**, hold the primary mouse button or **Space**. Use the same control for the whole round.
 
 1. **Cast.** Release in the green zone for a heavier catch and a longer bite window. Try short, medium, and long casts to find different swimmers.
 2. **Wait.** Let the lure sink. Press when **Hook!** appears.
 3. **Reel.** Hold to pull the swimmer in. Release when the tension rises or the swimmer fights back. The blue bar tracks your progress. Leave the line slack for too long and the swimmer gets away.
 
-Press **Esc** for instructions and pause, **L** for the catch log, and **M** to toggle sound. The log stays in the current browser when local storage is available. Sound starts with a player gesture.
+On the first catch and every other catch that day, a second swimmer reaches for the hooked swimmer’s hand. If the line goes slack, the rescue meter starts filling. Reel to interrupt the rescue or let the pair swim away. Rescues don’t count as catches.
+
+Tap the **glass tank** on the dock or the tank icon to see the last seven catches. Use the arrows to browse older catches. The tank and log stay in this browser when local storage is available. Starting a new morning keeps them.
+
+Use the buttons at the top right to inspect the tank, toggle sound or pause for instructions. The keyboard shortcuts are **L**, **M** and **Esc**. Sound starts with a player gesture.
 
 Each catch changes the lake. The sun sets over the first six catches. Land a seventh in the same day to see the ending. Repeat catches count, and missed bites and broken lines don’t.
 
-You can pause the ending with **Esc**. Choose **Replay ending** to try again or **Start a new morning** to return to daylight and keep your catch log. Saves with seven or more catches since the last morning open on the most recent end screen.
+You can pause the ending using the pause button or **Esc**. Choose **Replay ending** to try again or **Start a new morning** to return to daylight and keep your catch log. Saves with seven or more catches since the last morning open on the most recent end screen.
 
 ## Run locally
 
@@ -45,6 +51,7 @@ The game uses TypeScript, Three.js, Web Audio, and Vite. The characters, scenery
 - [The dock scene](src/surface.ts) and [underwater scene](src/depths.ts) share a renderer and use separate cameras.
 - [Atmosphere](src/atmosphere.ts) and [lake encounters](src/haunting.ts) follow the same catch progression as the angler and sound effects.
 - [The ending](src/finale.ts) moves the angler and the creature’s line between scenes. The camera, effects and controls follow the same [game clock](src/game.ts).
+- [The glass tank](src/tank.ts) shares models and a single WebGL context between the dock and the catch log.
 - [Browser controls](src/main.ts) connect input, the HUD, and saved catches to the game.
 - [Unit tests](tests/unit/game.test.ts) exercise the rules without a graphics context.
 
@@ -55,7 +62,7 @@ To check the full loop in a browser, try a short cast and a perfect cast. Miss a
 <details>
 <summary>Testing the secret ending (spoilers)</summary>
 
-After the seventh catch, wait until the line glints underwater. Tap, click, or press **Space**, **Enter**, or **C** once. The hook should fall away and the fish should surface. Reload to check the escape is saved. Replay and press early underwater, then again during the glint. Only the first underwater press counts, so the original ending should play. Neither replay should add a catch.
+After the seventh catch, wait until the line glints underwater. Use **Tap to cut** on touchscreens, click, or press **Space**, **Enter**, or **C** once. The hook should fall away and the fish should surface. Reload to check the escape is saved. Replay and press early underwater, then again during the glint. Only the first underwater press counts, so the original ending should play. Neither replay should add a catch.
 
 </details>
 

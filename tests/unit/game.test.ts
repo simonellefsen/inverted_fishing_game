@@ -1,6 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Game, finale, diveTime, flightTime, landingTime, readLog, swimmers } from '../../src/game.ts'
+import {
+  Game,
+  rescueTime,
+  finale,
+  diveTime,
+  flightTime,
+  landingTime,
+  readLog,
+  swimmers,
+} from '../../src/game.ts'
 
 function cast(power = 0.75, game = new Game()) {
   game.press()
@@ -82,15 +91,98 @@ test('continuous pressure snaps the line', () => {
   assert.equal(g.loss, 'Line snapped!')
   assert.equal(g.log.length, 0)
 })
-test('too much slack gives the swimmer time to escape', () => {
-  const g = bite()
+test('too much slack gives an unassisted swimmer time to escape', () => {
+  const g = bite(0.75, new Game([{ id: 0, length: 21, mass: 202 }]))
   g.press()
   g.tick(0.23)
   g.release()
   for (let i = 0; i < 48; i++) g.tick(0.1)
   assert.equal(g.stage, 'lost')
   assert.equal(g.loss, 'Got away!')
-  assert.equal(g.log.length, 0)
+  assert.equal(g.log.length, 1)
+  assert.equal(g.help, 0)
+})
+test('another swimmer can rescue a hooked friend and neither is added to the tank', () => {
+  const game = bite()
+  game.press()
+  assert.notEqual(game.helperId, game.catch.id)
+  game.tick(0.12)
+  game.release()
+  for (let i = 0; i < 36; i++) game.tick(0.05)
+  assert.equal(game.help, 1)
+  assert.ok(game.rescue > 0 && game.rescue < 1)
+  game.press()
+  for (let i = 0; i < 8; i++) game.tick(0.05)
+  assert.equal(game.rescue, 0)
+  game.release()
+  for (let i = 0; i < 43; i++) game.tick(0.05)
+  assert.equal(game.stage, 'rescued')
+  assert.equal(game.help, 1)
+  game.press()
+  game.paused = true
+  game.tick(2)
+  assert.equal(game.stage, 'rescued')
+  game.paused = false
+  game.tick(rescueTime)
+  assert.equal(game.loss, 'Rescued!')
+  assert.equal(game.stage, 'lost')
+  assert.equal(game.catchesToday, 0)
+  assert.deepEqual(game.tank(), [])
+  game.press()
+  assert.equal(game.rescue, 0)
+  land(bite(0.72, game))
+  assert.equal(game.tank().length, 1)
+})
+test('tap controls can land a catch without holding a key or keeping a finger down', () => {
+  const g = new Game()
+  g.touch = true
+  g.tap()
+  g.tick(0.9)
+  g.tap()
+  assert.equal(g.stage, 'flight')
+  g.tick(flightTime)
+  g.tick(diveTime)
+  assert.ok(g.biteWindow > 2.45)
+  g.tap()
+  for (let i = 0; i < 180 && g.stage === 'reel'; i++) {
+    if (g.held && (g.fighting || g.tension > 0.63)) g.tap()
+    if (!g.held && !g.fighting && g.tension < 0.42) g.tap()
+    g.tick(0.05)
+  }
+  g.tick(landingTime)
+  assert.equal(g.stage, 'caught')
+  assert.equal(g.log.length, 1)
+})
+test('the touch cut window is longer and still accepts just one attempt', () => {
+  const g = replay()
+  g.touch = true
+  g.tick(finale.cutStart - 0.1)
+  assert.equal(g.canCut, true)
+  g.paused = true
+  g.tap()
+  assert.equal(g.stage, 'ending')
+  g.paused = false
+  g.tap()
+  assert.equal(g.stage, 'escape')
+  g.tick(finale.safe)
+  g.replayEnding()
+  g.tick(finale.underwater)
+  g.tap()
+  g.tick(1.42)
+  g.tap()
+  assert.equal(g.stage, 'ending')
+})
+test('tanks hold the latest seven, preserve duplicates and page through previous mornings', () => {
+  const catches = Array.from({ length: 16 }, (_, i) => ({ id: i % 6, length: 25, mass: 200 + i }))
+  const game = new Game(catches)
+  assert.equal(game.tankCount, 3)
+  assert.deepEqual(game.tank(), catches.slice(9))
+  assert.deepEqual(game.tank(1), catches.slice(2, 9))
+  assert.deepEqual(game.tank(2), catches.slice(0, 2))
+  assert.deepEqual(game.tank(3), [])
+  game.newMorning()
+  assert.deepEqual(game.tank(), catches.slice(9))
+  assert.equal(new Game().tankCount, 1)
 })
 test('pausing stops the countdown and releases the reel', () => {
   const g = bite()

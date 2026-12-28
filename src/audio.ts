@@ -89,7 +89,7 @@ export class Sound {
       this.effect(2190, 1490, 0.23, 0.091, 0.24)
     }
   }
-  private ending(time: number, previous: number, canCut: boolean) {
+  private ending(time: number, previous: number, canCut: boolean, cutStart: number) {
     // Crossed cues only. A pause freezes the audio context, and unmuting
     // mid-scene never plays all the missed effects at once.
     const crossed = (cue: number) => previous < cue && time >= cue
@@ -117,7 +117,7 @@ export class Sound {
       this.effect(1400, 49, 1.59, 1.64, 0, 'noise')
       this.effect(92, 23, 1.77, 0.99)
     }
-    if (canCut && crossed(finale.cutStart)) {
+    if (canCut && crossed(cutStart)) {
       this.effect(2430, 2590, 0.58, 0.26)
       this.effect(4920, 4300, 0.36, 0.09)
     }
@@ -145,7 +145,7 @@ export class Sound {
     }
     if (g.stage === 'ending') {
       this.last = g.stage
-      this.ending(g.elapsed, previous, g.canCut)
+      this.ending(g.elapsed, previous, g.canCut, g.cutStart)
       return
     }
     if (g.finished) {
@@ -171,6 +171,11 @@ export class Sound {
         case 'bite':
           this.effect(107, 28, 1.22, 0.91, 0.08, 'triangle')
           this.effect(1905, 1200, 0.65, 0.27)
+          break
+        case 'rescued':
+          this.effect(1900, 380, 0.18, 0.63, 0, 'noise')
+          this.effect(530, 115, 0.32, 0.24, 0, 'triangle')
+          this.effect(610, 1940, 1.4, 0.82, 0.13, 'noise')
           break
         case 'lost':
           this.effect(900, 150, 0.19, 0.59, 0, 'triangle')

@@ -4,6 +4,7 @@ import { hauntLake } from './haunting'
 import { landscape, dock } from './scenery'
 import { lake } from './lake'
 import { hat } from './angler'
+import { holdingTank } from './tank'
 import { pullFromDock, quarry, spray, resurface } from './finale'
 import { lure, swimmer } from './swimmer'
 import { Game, flightTime, landingTime, finale } from './game'
@@ -140,6 +141,7 @@ export function surface(renderer: T.WebGLRenderer) {
   const haunt = hauntLake(land)
   scene.fog = land.fog
   dock(scene)
+  const tank = holdingTank(scene)
   const pads = lilies(scene)
   const fish = quarry(scene)
   const lostHat = hat(scene)
@@ -185,6 +187,11 @@ export function surface(renderer: T.WebGLRenderer) {
     const free = stage === 'escape' || stage === 'escaped'
     const aboveWater = (stage === 'escaped' ? finale.safe : elapsed) - finale.surface
     const sequence = ending ? elapsed : -1
+    const deposit = stage === 'caught' && !game.finalCatch ? fade(elapsed, 0.57, 1.65) : 0
+    const catches = game.tank()
+    if ((stage === 'caught' && deposit < 1) || ending) catches.pop()
+    tank.onDock(catches, t)
+    tank.root.visible = !free && !ended
     const drop = free ? 1 : fade(sequence, finale.cast, finale.hook + 0.12)
     const win = stage === 'land' || stage === 'caught' || ending
     const flight = stage === 'flight'
@@ -273,11 +280,14 @@ export function surface(renderer: T.WebGLRenderer) {
       catchLight.intensity = 2.1
       catchLight.position.copy(lostHat.position).add(v(0.4, 0.78, 0.69))
     }
-    catchModel.root.visible = win && drop < 1
+    catchModel.root.visible = win && drop < 1 && deposit < 1
     if (win) {
       catchModel.pose(game.catch.id, t, 1, true)
       catchModel.root.position.copy(float.position).add(v(0.034, -0.694, 0.031))
-      catchModel.root.rotation.z = 0.16 * sin(t * 4.3)
+      catchModel.root.position.lerp(tank.root.position.clone().add(v(0, 0.39, 0)), deposit)
+      catchModel.root.position.y += 1.48 * sin(PI * deposit)
+      catchModel.root.scale.setScalar(mix(0.76, 0.19, deposit))
+      catchModel.root.rotation.z = 0.16 * sin(t * 4.3) + 0.91 * sin(PI * deposit)
       catchModel.root.rotation.y = -0.27 + 0.42 * cos(t * 2.7)
     }
     const wx = 4.2 + portrait * 0.14 + 0.28 * sin(t * 0.71)
@@ -308,5 +318,5 @@ export function surface(renderer: T.WebGLRenderer) {
     water(t, aspect !== lastAspect, level)
     lastAspect = aspect
   }
-  return { scene, camera, update, fish }
+  return { scene, camera, update, fish, tank }
 }

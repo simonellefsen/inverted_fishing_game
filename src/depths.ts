@@ -17,7 +17,7 @@ import {
   type Point,
 } from './shape'
 import { fade, shallows } from './atmosphere'
-import { Game, diveTime, finale } from './game'
+import { Game, diveTime, finale, rescueTime } from './game'
 import type { Quarry } from './finale'
 import { lure, swimmer } from './swimmer'
 
@@ -178,6 +178,7 @@ export function depths(angler: Quarry) {
   quad.renderOrder = -1
   const haunt = watcher(scene)
   const victim = swimmer(scene)
+  const helper = swimmer(scene)
   const hook = lure(scene)
   const line = rod(scene, '#6d8793', [0, 0, 0], [0, 6, 0], 0.009)
   const rng = random(826)
@@ -240,8 +241,13 @@ export function depths(angler: Quarry) {
     const t = game.clock,
       elapsed = escaping ? game.cutAt : game.elapsed
     const ending = game.stage === 'ending' || escaping
+    const saved = game.stage === 'rescued'
     const reeling = game.stage === 'reel'
-    const progress = reeling ? game.progress : 0
+    const progress = reeling || saved ? game.progress : 0
+    const help = smooth(game.help)
+    const away = saved ? smooth(elapsed / rescueTime) : 0
+    const grip = fade(help, 0.44, 1)
+    helper.root.visible = help > 0
     const dip = game.stage === 'sink' ? smooth(elapsed / diveTime) : 1
     const bite = game.stage === 'bite'
     const fear = reeling ? 0.86 + progress * 0.14 : bite ? 0.86 : dip * 0.86
@@ -270,6 +276,12 @@ export function depths(angler: Quarry) {
       cos(t * 1.24) * 0.04,
       4.54 / Math.max(0.63, narrow) - 0.66 * dip - 0.35 * progress,
     )
+    // Fit both outstretched swimmers on a portrait screen and follow the tow.
+    camera.position.x -= (0.36 * (1 - narrow) + 0.12) * help + 1.12 * away
+    camera.position.z += 0.41 * help + 0.65 * away
+    camera.position.z += Math.max(0, 5.08 / aspect - camera.position.z) * help
+    // More camera distance on narrow screens should not bury the hands in fog.
+    fog.density *= Math.min(1, 5.6 / camera.position.z)
     camera.updateProjectionMatrix()
     bg.uniforms.time.value = t
     victim.root.visible = hook.visible = line.visible = !ending
@@ -341,14 +353,15 @@ export function depths(angler: Quarry) {
       })
       return
     }
-    const x = (0.5 + (1 - dip) * 0.71) * narrow + 0.075 * sin(t * 2.9)
+    const x = (0.5 + (1 - dip) * 0.71) * narrow + 0.075 * sin(t * 2.9) + 0.64 * help - 0.22 * game.rescue
     const y = 2.76 - 1.955 * dip + (bite ? -0.31 + 0.095 * sin(elapsed * 13) : 0) + 0.34 * progress
-    hook.position.set(x, y, 0)
+    const freed = saved ? fade(elapsed, 0, 0.78) : 0
+    hook.position.set(x, y + 3.8 * freed, 0)
     hook.rotation.y = t * 1.2
     hook.scale.setScalar(1 + night * 0.14)
     hook.rotation.z = 0.123 * sin(t * 3)
-    line.position.set(x, y + 3, 0)
-    lamp.position.set(x, y - 0.19, 0.28)
+    line.position.set(x, hook.position.y + 3, 0)
+    lamp.position.set(x, hook.position.y - 0.19, 0.28)
     lamp.intensity = (bite ? 2.54 : 0.79) + 0.39 * sin(t * 5)
     const panic = reeling || bite ? 1 : dip
     const reach = game.stage === 'sink' ? smooth((elapsed / diveTime - 0.65) / 0.35) : 1
@@ -359,7 +372,25 @@ export function depths(angler: Quarry) {
     )
     victim.root.rotation.z = 0.12 + 0.21 * sin(t * 3.38) + 0.31 * (1 - dip)
     victim.root.rotation.y = 0.4 + 0.2 * sin(t * 3)
+    victim.root.position.x -= away * 2.35
+    victim.root.position.y -= away * 1.23
+    victim.root.position.z = -away * 3.1
+    victim.root.rotation.z += 0.19 * grip + 0.66 * away
     victim.pose(game.catch.id, t, panic, reeling)
+    if (reeling) victim.gripHook(v(x, y - 0.56 * hook.scale.y, 0.055))
+    if (helper.root.visible) {
+      // A second swimmer dives in from the left, takes the free hand
+      // and tows both swimmers out together if the line goes slack.
+      helper.pose(game.helperId, t + 0.78, 1)
+      helper.root.rotation.set(
+        0,
+        0.26,
+        -0.98 * (1 - help) - 0.25 * help + 0.17 * sin(t * 5) + 1.19 * away,
+      )
+      helper.root.position.set(0, 0, 0)
+      const join = victim.reach(-1, grip).sub(helper.reach(1, grip))
+      helper.root.position.set(-4.4, -0.78, -1.16).lerp(join, help)
+    }
     bits.position.y = sin(t * 0.72) * 0.44
     bits.position.z = -1.42
     bubbles.forEach(({ b, x, speed }, i) => {
@@ -371,6 +402,7 @@ export function depths(angler: Quarry) {
       )
     })
     others.forEach((other, i) => {
+      other.root.visible = i !== 0 || help === 0
       const still = fade(level, 1 + i, 3 + i)
       other.root.position.x = (i === 0 ? -1 : 1) * mix(3 + fear * 2.46, 3.4 * narrow, still)
       other.root.position.y = mix(

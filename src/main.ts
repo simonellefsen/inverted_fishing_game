@@ -1,13 +1,39 @@
 import './style.css'
 import * as T from 'three'
-import { Game, readLog, swimmers, finale } from './game'
+import { Game, readLog, swimmers, finale, tankSize } from './game'
 import { surface } from './surface'
 import { depths } from './depths'
 import { Sound } from './audio'
 
 const el = (id: string) => document.getElementById(id)!
 const panel = el('panel') as HTMLDialogElement
-const isTouch = matchMedia('(pointer:coarse)').matches
+const isTouch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0
+const tapKey = 'fishing-inversion.tap.v1'
+const tapInput = el('toggleTap') as HTMLInputElement
+let tapping = isTouch
+if (isTouch) {
+  try {
+    tapping = localStorage.getItem(tapKey) !== 'off'
+  } catch {
+    /* Default to tap controls. */
+  }
+  el('touchSetting').hidden = false
+  tapInput.checked = tapping
+  tapInput.onchange = () => {
+    tapping = tapInput.checked
+    updateInstructions()
+    try {
+      localStorage.setItem(tapKey, tapping ? 'on' : 'off')
+    } catch {
+      /* Session only. */
+    }
+  }
+}
+function updateInstructions() {
+  el('holding').hidden = tapping
+  el('tapping').hidden = !tapping
+}
+updateInstructions()
 const cast = el('cast') as HTMLButtonElement
 const sound = new Sound()
 const storageKey = 'fishing-inversion.log.v1'
@@ -25,6 +51,8 @@ function load() {
   }
 }
 const game = load()
+game.touch = isTouch
+el('game').classList.toggle('touch', isTouch)
 const canvas = document.createElement('canvas')
 if (!canvas.getContext('webgl2', { antialias: true })) {
   el('label').textContent = 'WebGL 2 unavailable'
@@ -37,16 +65,29 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFShadowMap
 const dock = surface(renderer)
 const underwater = depths(dock.fish)
+const glass = el('glass')
+let inspecting = false,
+  page = 0,
+  tankTime = 0
 function resize() {
+  const width = inspecting ? glass.clientWidth : innerWidth
+  const height = inspecting ? glass.clientHeight : innerHeight
+  if (!width || !height) return
   renderer.setPixelRatio(
-    Math.min(window.devicePixelRatio, 1.75, Math.sqrt(2950000 / (innerWidth * innerHeight))),
+    Math.min(window.devicePixelRatio, isTouch ? 1.5 : 1.75, Math.sqrt(2950000 / (width * height))),
   )
-  renderer.setSize(innerWidth, innerHeight)
+  renderer.setSize(width, height)
 }
 resize()
 window.addEventListener('resize', resize)
 function close() {
   panel.close()
+  if (inspecting) {
+    inspecting = false
+    el('view').append(canvas)
+    panel.classList.remove('tank')
+    resize()
+  }
   sound.unlock()
   game.paused = false
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -56,29 +97,57 @@ function open(book = false) {
   game.interrupt()
   game.paused = true
   sound.pause()
-  el('heading').textContent = book ? 'Catch log' : 'Paused'
+  el('heading').textContent = book ? 'Catch tank' : 'Paused'
   el('instructions').hidden = book
   el('journal').hidden = !book
   el('restart').hidden = game.finalCatch
   el('morning').hidden = game.catchesToday === 0
   if (book) {
+    inspecting = true
+    page = 0
+    panel.classList.add('tank')
+    glass.append(canvas)
     const unique = new Set(game.log.map((c) => c.id))
     el('stats').textContent = game.log.length
       ? game.log.length + ' caught · ' + unique.size + ' of ' + swimmers.length + ' found'
       : 'No catches yet. Try casting at different distances to find all six swimmers.'
-    el('list').replaceChildren()
-    for (const c of game.log.slice().reverse()) {
-      const row = document.createElement('div')
-      row.className = 'entry'
-      const name = document.createElement('b'),
-        size = document.createElement('span')
-      name.textContent = swimmers[c.id].name
-      size.textContent = c.length + ' cm · ' + c.mass + ' g'
-      row.append(name, size)
-      el('list').append(row)
-    }
+    showPage()
   }
   panel.showModal()
+  panel.scrollTop = 0
+  if (book) resize()
+}
+function showPage() {
+  el('newer').toggleAttribute('disabled', page === 0)
+  el('older').toggleAttribute('disabled', page + 1 >= game.tankCount)
+  el('pages').classList.toggle('single', game.tankCount === 1)
+  el('pageName').textContent = game.tankCount > 1 ? 'Tank ' + (page + 1) + ' of ' + game.tankCount : ''
+  el('list').replaceChildren()
+  game
+    .tank(page)
+    .reverse()
+    .forEach((c, i) => {
+      const row = document.createElement('div')
+      row.className = 'entry'
+      const person = swimmers[c.id]
+      const no = document.createElement('small'),
+        name = document.createElement('b'),
+        size = document.createElement('span')
+      no.textContent = '#' + (game.log.length - page * tankSize - i)
+      no.style.borderLeftColor = person.shirt
+      name.textContent = person.name
+      size.textContent = c.length + ' cm · ' + c.mass + ' g'
+      row.append(no, name, size)
+      el('list').append(row)
+    })
+}
+el('newer').onclick = () => {
+  page--
+  showPage()
+}
+el('older').onclick = () => {
+  page++
+  showPage()
 }
 el('pause').onclick = () => open()
 el('book').onclick = () => open(true)
@@ -126,6 +195,21 @@ window.addEventListener('pointerdown', (e) => {
     return
   e.preventDefault()
   sound.unlock()
+  if (e.target === canvas && (game.stage === 'ready' || game.stage === 'caught') && !game.finalCatch) {
+    const ray = new T.Raycaster()
+    ray.setFromCamera(
+      new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
+      dock.camera,
+    )
+    if (ray.intersectObject(dock.tank.root).length) {
+      open(true)
+      return
+    }
+  }
+  if (tapping) {
+    game.tap()
+    return
+  }
   pointer = e.pointerId
   game.press()
 })
@@ -135,7 +219,20 @@ window.addEventListener('pointerup', (e) => {
     pointer = undefined
   }
 })
-window.addEventListener('pointercancel', () => game.interrupt())
+window.addEventListener('pointercancel', (e) => {
+  if (e.pointerId === pointer) {
+    pointer = undefined
+    game.interrupt()
+  }
+})
+// Screen readers can activate a button without emitting pointer events.
+for (const button of [cast, el('cut')])
+  button.addEventListener('click', (e) => {
+    if (e.detail === 0 && !game.paused) {
+      sound.unlock()
+      game.tap()
+    }
+  })
 window.addEventListener('contextmenu', (e) => e.preventDefault())
 window.addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || panel.open) return
@@ -178,14 +275,30 @@ function ui(deep: boolean) {
   const reel = stage === 'reel',
     bite = stage === 'bite',
     power = stage === 'power'
-  const warning = reel && (tension > 0.68 || game.fighting)
+  // Separate release and resume thresholds give a tap player time to react.
+  const warning = reel && tension > (held ? (game.fighting ? 0.48 : 0.68) : game.fighting ? 0.18 : 0.33)
   const labels = {
-    ready: 'Hold to cast',
-    power: 'Release to cast',
+    ready: tapping ? 'Tap to cast' : 'Hold to cast',
+    power: tapping ? 'Tap to release' : 'Release to cast',
     flight: game.perfect ? 'Perfect cast!' : 'Casting…',
     sink: 'Wait for a bite…',
-    bite: 'Hook!',
-    reel: warning ? (held ? 'Release!' : 'Ease off…') : held ? 'Reeling…' : 'Hold to reel',
+    bite: tapping ? 'Tap to hook!' : 'Hook!',
+    reel: tapping
+      ? held
+        ? warning
+          ? 'Tap to ease!'
+          : 'Tap to ease'
+        : warning
+          ? 'Wait…'
+          : 'Tap to reel'
+      : warning
+        ? held
+          ? 'Release!'
+          : 'Ease off…'
+        : held
+          ? 'Reeling…'
+          : 'Hold to reel',
+    rescued: 'They got away!',
     land: 'Reeling in…',
     caught: game.finalCatch ? game.lastWords : 'Cast again',
     ending: game.canCut
@@ -206,9 +319,15 @@ function ui(deep: boolean) {
   const hint = reel
     ? slack > 1
       ? 'Hurry, the line is going slack!'
-      : game.fighting
-        ? 'It’s pulling!'
-        : 'Release to lower tension'
+      : warning
+        ? held
+          ? 'The line is too tight!'
+          : 'Let tension fall'
+        : tapping
+          ? held
+            ? 'Reeling in…'
+            : 'Ready to reel'
+          : 'Release to lower tension'
     : ''
   if (el('hint').textContent !== hint) el('hint').textContent = hint
   const world = el('game')
@@ -218,13 +337,25 @@ function ui(deep: boolean) {
   cast.classList.toggle('pressed', held)
   world.classList.toggle('blackout', stage === 'ending' && game.elapsed >= finale.snap)
   world.classList.toggle('deep', deep)
+  el('cut').hidden = !(isTouch && game.canCut)
+  const helping = game.help > 0
+  el('rescue').hidden = !helping
+  if (helping) {
+    const name = swimmers[game.helperId].name
+    const saved = stage === 'rescued'
+    const status = saved ? name + ' saved them!' : name + ' is helping!'
+    const info = saved ? '' : game.rescue > 0 ? 'Reel to stop the rescue' : 'Slack lets them escape'
+    if (el('rescuer').textContent !== status) el('rescuer').textContent = status
+    if (el('rescueHint').textContent !== info) el('rescueHint').textContent = info
+    el('rescueFill').style.transform = 'scaleX(' + game.rescue + ')'
+  }
   const glint = el('glint')
   glint.toggleAttribute('hidden', !game.canCut)
   if (game.canCut) {
     const p = dock.fish.cutPoint.clone().project(underwater.camera)
     glint.style.left = 50 * (1 + p.x) + '%'
     glint.style.top = 50 * (1 - p.y) + '%'
-    const u = (game.elapsed - finale.cutStart) / (finale.cutEnd - finale.cutStart)
+    const u = (game.elapsed - game.cutStart) / (game.cutEnd - game.cutStart)
     glint.style.transform = 'translate(-50%, -50%) scale(' + (0.76 + 0.38 * Math.sin(Math.PI * u)) + ')'
   }
   if (stage !== previousStage) {
@@ -247,7 +378,7 @@ function ui(deep: boolean) {
     el('game').classList.toggle('reel', reel)
     el('game').classList.toggle('bite', bite)
     el('mouse').style.display = isTouch || !['ready', 'reel', 'bite'].includes(stage) ? 'none' : ''
-    cast.disabled = stage === 'flight' || stage === 'sink' || stage === 'land'
+    cast.disabled = stage === 'flight' || stage === 'sink' || stage === 'land' || stage === 'rescued'
     el('result').hidden = !['lost', 'caught'].includes(stage)
     el('gauge').hidden = !power && !reel && !bite
     el('haul').hidden = !reel
@@ -265,14 +396,19 @@ function ui(deep: boolean) {
       }
     }
     if (stage === 'lost') {
-      el('eyebrow').textContent = 'Empty hook'
+      el('eyebrow').textContent = game.loss === 'Rescued!' ? 'Two got away' : 'Empty hook'
       el('who').textContent = game.loss
       el('details').textContent =
-        game.loss === 'Line snapped!'
-          ? 'Let go before the tension fills up.'
-          : game.loss === 'Too soon!'
-            ? 'Wait until you see “Hook!”'
-            : 'Press on “Hook!” and keep the line tight.'
+        game.loss === 'Rescued!'
+          ? swimmers[game.helperId].name +
+            ' freed ' +
+            swimmers[game.catch.id].name +
+            ' while the line was slack.'
+          : game.loss === 'Line snapped!'
+            ? 'Let go before the tension fills up.'
+            : game.loss === 'Too soon!'
+              ? 'Wait until you see “Hook!”'
+              : 'Press on “Hook!” and keep the line tight.'
       el('quote').textContent = ''
     }
     el('total').textContent = String(game.log.length)
@@ -293,10 +429,17 @@ let previous = performance.now()
 function draw(now: number) {
   const dt = Math.max(0, Math.min(0.1, (now - previous) / 1000))
   previous = now
+  if (inspecting) {
+    // Reuse the game's context. Only the tank animates while the game is paused.
+    tankTime += dt
+    dock.tank.inspect(game.tank(page), tankTime, canvas.width / canvas.height)
+    renderer.render(dock.tank.scene, dock.tank.camera)
+    return
+  }
   if (game.paused) return
   game.tick(dt)
   const deep =
-    ['sink', 'bite', 'reel'].includes(game.stage) ||
+    ['sink', 'bite', 'reel', 'rescued'].includes(game.stage) ||
     (game.stage === 'ending' && game.elapsed >= finale.underwater) ||
     (game.stage === 'escape' && game.elapsed < finale.surface)
   const world = deep ? underwater : dock

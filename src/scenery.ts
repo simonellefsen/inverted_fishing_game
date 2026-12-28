@@ -49,26 +49,6 @@ export function dock(scene: T.Scene) {
     }
   }
   bake(deck, true, true)
-  const kit = group(d, -0.59, 0.125, 1.41)
-  kit.rotation.y = 0.33
-  box(kit, '#1a5462', 0, 0.245, 0, 0.98, 0.46, 0.59, 0.071)
-  box(kit, '#fff0c8', 0, 0.455, 0, 1.01, 0.108, 0.612, 0.035)
-  box(kit, '#ce3823', 0, 0.534, 0, 0.981, 0.156, 0.58, 0.055)
-  for (const s of [-1, 1]) {
-    box(kit, nail, 0.329 * s, 0.4, 0.32, 0.115, 0.194, 0.04, 0.019)
-    box(kit, '#ffb537', 0.329 * s, 0.41, 0.35, 0.081, 0.11, 0.026, 0.008)
-  }
-  curve(
-    kit,
-    nail,
-    [
-      [-0.2, 0.584, 0],
-      [-0.157, 0.726, 0],
-      [0.157, 0.726, 0],
-      [0.2, 0.584, 0],
-    ],
-    0.038,
-  )
   // Soft contact at the seat.
   const shadow = new T.MeshBasicMaterial({
     color: '#502025',

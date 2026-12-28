@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { ball, box, curve, flat, group, PI, rod, ring, sin, cos } from './shape'
+import { ball, box, curve, flat, group, PI, rod, ring, sin, cos, v } from './shape'
 import { swimmers } from './game'
 
 export function swimmer(parent: T.Object3D) {
@@ -104,7 +104,38 @@ export function swimmer(parent: T.Object3D) {
       knee.rotation.z *= 1 - still
     }
   }
-  return { root, pose, head }
+  // Blend a waving arm into a reaching pose. Return its palm in world
+  // coordinates so the other swimmer can keep hold during the struggle.
+  function reach(side: -1 | 1, amount: number) {
+    const { arm, elbow } = arms[side === 1 ? 1 : 0]
+    arm.rotation.z += (side * 1.63 - arm.rotation.z) * amount
+    arm.rotation.x *= 1 - amount
+    elbow.rotation.z += (side * 0.21 - elbow.rotation.z) * amount
+    elbow.rotation.x *= 1 - amount
+    return elbow.localToWorld(v(0, -0.305, 0))
+  }
+  // Solve the right elbow from the shoulder and the lure, keeping both
+  // bones at their modelled lengths as the left hand is pulled sideways.
+  function gripHook(point: T.Vector3) {
+    const { arm, elbow } = arms[1]
+    const goal = root.worldToLocal(point.clone()).sub(arm.position)
+    const length = T.MathUtils.clamp(goal.length(), 0.05, 0.61)
+    const aim = goal.normalize()
+    const along = (0.306 ** 2 - 0.305 ** 2 + length ** 2) / (2 * length)
+    const bend = v(aim.y, -aim.x, 0).normalize()
+    const joint = aim
+      .clone()
+      .multiplyScalar(along)
+      .addScaledVector(bend, Math.sqrt(Math.max(0, 0.306 ** 2 - along ** 2)))
+    const down = v(0, -1, 0)
+    arm.quaternion.setFromUnitVectors(down, joint.clone().normalize())
+    const forearm = aim
+      .multiplyScalar(length)
+      .sub(joint)
+      .applyQuaternion(arm.quaternion.clone().invert())
+    elbow.quaternion.setFromUnitVectors(down, forearm.normalize())
+  }
+  return { root, pose, head, reach, gripHook, arms, legs }
 }
 
 export function lure(parent: T.Object3D) {
