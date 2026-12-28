@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#102238"/><stop offset="1" stop-color="#35788c"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#287089"/><stop offset="1" stop-color="#0e283f"/>
+    </linearGradient>
+    <path id="pine" d="M0 0l-7 19h4l-9 13h6l-12 18h36L6 32h6L3 19h4Z"/>
+    <g id="shore" fill="#0d273a">
+      <path d="M0 115l74 46 95 27-169 19Z"/>
+      <use href="#pine" transform="translate(24 86) scale(1.7)"/>
+      <use href="#pine" transform="translate(60 87) scale(1.6)"/>
+      <use href="#pine" transform="translate(97 128)"/>
+      <use href="#pine" transform="translate(126 149) scale(.67)"/>
+    </g>
+    <path id="star" d="M0-6 1-1 5 0 1 1 0 6-1 1-5 0-1-1Z" fill="#86c0c6"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h480v188H0Z"/>
+  <g fill="#6493a6">
+    <circle cx="158" cy="27" r="2"/><circle cx="258" cy="34" r="1.5"/>
+    <circle cx="310" cy="79" r="1.7"/><circle cx="429" cy="58" r="2.1"/>
+    <circle cx="112" cy="90" r="2.3"/><circle cx="206" cy="73" r="1.4"/>
+    <circle cx="134" cy="63" r="1.3"/><circle cx="342" cy="41" r="1.2"/>
+  </g>
+  <use href="#star" x="170" y="77"/><use href="#star" x="384" y="39"/>
+  <path fill="#28536a" d="M0 82l82 52 63-35 95 78 90-64 66 40 84-68v103H0Z"/>
+  <path fill="#18384f" d="M0 105l92 47 28-10 87 46h-207ZM480 93l-63 39-48 18-21-5-88 43h220Z"/>
+  <path fill="url(#lake)" d="M0 183h480v87H0Z"/>
+  <use href="#shore"/>
+  <use href="#shore" transform="translate(480 0) scale(-1 1)"/>
+  <path stroke="#68aebe" stroke-width="3" stroke-linecap="round" opacity=".48" d="M190 191h72m-58 7h94m-121 8h52m32 4h17m-53 9h43m-77 9h32m25 11h29m52-29h63m-292 1h23m-42 20h60m227 7h28m-265 12h83"/>
+  <path fill="#0b2237" d="m0 238 114 32H0Zm480-14-148 46h148Z"/>
+</svg>

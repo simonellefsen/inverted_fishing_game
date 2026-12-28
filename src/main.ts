@@ -1,9 +1,10 @@
 import './style.css'
 import * as T from 'three'
-import { Game, readLog, swimmers, finale, tankSize, rescueCrewSize } from './game'
+import { Game, endings, readLog, swimmers, finale, tankSize, rescueCrewSize } from './game'
 import { surface } from './surface'
 import { depths } from './depths'
 import { Sound } from './audio'
+import { endingGallery } from './gallery'
 
 const el = (id: string) => document.getElementById(id)!
 const panel = el('panel') as HTMLDialogElement
@@ -88,6 +89,7 @@ function resize() {
 }
 resize()
 window.addEventListener('resize', resize)
+const gallery = endingGallery(game, sound, renderWorld, canvas, mute)
 function close() {
   panel.close()
   if (inspecting) {
@@ -204,6 +206,7 @@ el('older').onclick = () => {
 }
 el('pause').onclick = () => open()
 el('book').onclick = () => open(true)
+el('galleryButton').onclick = gallery.open
 el('resume').onclick = el('close').onclick = close
 el('restart').onclick = () => {
   game.reset()
@@ -273,7 +276,7 @@ window.addEventListener('pointerdown', (e) => {
 })
 window.addEventListener('pointerup', (e) => {
   if (pointer === e.pointerId) {
-    game.release()
+    if (!gallery.active) game.release()
     pointer = undefined
   }
 })
@@ -294,6 +297,12 @@ for (const button of [cast, el('cut')])
 window.addEventListener('contextmenu', (e) => e.preventDefault())
 window.addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || panel.open) return
+  if (gallery.active) {
+    if (e.code === 'KeyG') gallery.back()
+    if (e.code === 'KeyM') gallery.mute()
+    return
+  }
+  if (e.code === 'KeyG') gallery.open()
   if (e.code === 'Escape') {
     // Don't let this same keystroke dismiss the newly opened dialog.
     e.preventDefault()
@@ -311,9 +320,13 @@ window.addEventListener('keydown', (e) => {
   }
 })
 window.addEventListener('keyup', (e) => {
-  if (e.code === 'Space' || e.code === 'Enter') game.release()
+  if (!gallery.active && (e.code === 'Space' || e.code === 'Enter')) game.release()
 })
 function blur() {
+  if (gallery.active) {
+    gallery.pause()
+    return
+  }
   game.interrupt()
   if (
     !game.finished &&
@@ -441,15 +454,10 @@ function ui(deep: boolean) {
     el('action').hidden = game.finalCatch
     el('finale').hidden = !game.finished
     if (game.finished) {
-      const [title, outcome] = game.restoring
-        ? ['All seven united', 'The lake is free.']
-        : game.crew.length
-          ? ['Rescued', 'They came back.']
-          : stage === 'escaped'
-            ? ['Secret ending', 'You got away.']
-            : ['The end', 'You were the bait.']
+      const { title, line } = endings[game.outcome!]
       el('endingName').textContent = title
-      el('outcome').textContent = outcome
+      el('outcome').textContent = line
+      gallery.discover()
       try {
         if (game.savedEscape) localStorage.setItem(escapeKey, game.savedEscape)
         else localStorage.removeItem(escapeKey)
@@ -473,6 +481,13 @@ function ui(deep: boolean) {
       el('details').textContent = c.length + ' cm  ·  ' + c.mass + ' g'
       el('quote').textContent = game.lastWords
       if (!saveLog()) el('eyebrow').textContent += ' · Session only'
+      else if (game.finalCatch) {
+        try {
+          localStorage.setItem(escapeKey, 'pending:' + game.log.length)
+        } catch {
+          /* Session only. */
+        }
+      }
     }
     if (stage === 'lost') {
       el('eyebrow').textContent = game.loss === 'Rescued!' ? 'Two got away' : 'Empty hook'
@@ -508,6 +523,10 @@ let previous = performance.now()
 function draw(now: number) {
   const dt = Math.max(0, Math.min(0.1, (now - previous) / 1000))
   previous = now
+  if (gallery.active) {
+    gallery.draw(dt)
+    return
+  }
   if (inspecting) {
     // Reuse the game's context. Only the tank animates while the game is paused.
     tankTime += dt
@@ -517,14 +536,19 @@ function draw(now: number) {
   }
   if (game.paused) return
   game.tick(dt)
-  const deep =
-    ['sink', 'bite', 'reel', 'rescued'].includes(game.stage) ||
-    (game.stage === 'ending' && game.elapsed >= finale.underwater) ||
-    (game.stage === 'escape' && game.elapsed < game.surfaceTime)
-  const world = deep ? underwater : dock
-  world.update(game, innerWidth / innerHeight)
-  renderer.render(world.scene, world.camera)
+  const deep = renderWorld(game)
   ui(deep)
   sound.update(game)
 }
 renderer.setAnimationLoop(draw)
+
+function renderWorld(round: Game, aspect = innerWidth / innerHeight) {
+  const deep =
+    ['sink', 'bite', 'reel', 'rescued'].includes(round.stage) ||
+    (round.stage === 'ending' && round.elapsed >= finale.underwater) ||
+    (round.stage === 'escape' && round.elapsed < round.surfaceTime)
+  const world = deep ? underwater : dock
+  world.update(round, aspect)
+  renderer.render(world.scene, world.camera)
+  return deep
+}

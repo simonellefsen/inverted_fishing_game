@@ -21,6 +21,16 @@ export class Sound {
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume()
   }
+  // Drop leftover effects when switching between the live round and a replay.
+  sync(game: Game) {
+    this.last = game.stage
+    this.lastFrame = game.elapsed
+    if (!this.ctx || !this.master) return
+    this.master.disconnect()
+    this.master = this.ctx.createGain()
+    this.master.gain.value = this.muted ? 0 : 0.29
+    this.master.connect(this.ctx.destination)
+  }
   pause() {
     if (this.ctx?.state === 'running') void this.ctx.suspend()
   }

@@ -22,11 +22,19 @@ Tap the **glass tank** on the dock or the tank icon to see the last seven catche
 
 Starting a new morning resets the hearts and the lake. The catch log and each swimmer’s release status stay in this browser when local storage is available.
 
-Use the buttons at the top right to inspect the tank, toggle sound or pause for instructions. The keyboard shortcuts are **L**, **M** and **Esc**. Sound starts with a player gesture. Sound effects play once at specific events. Waiting at the dock or underwater is quiet.
+Use the buttons at the top right to inspect the tank, open the endings gallery, toggle sound or pause for instructions. The keyboard shortcuts are **L**, **G**, **M** and **Esc**. Sound starts with a player gesture. Sound effects play once at specific events. Waiting at the dock or underwater is quiet.
 
 Each catch changes the lake. The sun sets over the first six catches. Land a seventh in the same day to see the ending. Repeat catches count, and missed bites and broken lines don’t.
 
 You can pause the ending using the pause button or **Esc**. Choose **Replay ending** to try again or **Start a new morning** to return to daylight and keep your catch log. Saves with seven or more catches since the last morning open on the most recent end screen.
+
+## Endings gallery
+
+Tap the filmstrip button or press **G**. Each ending you’ve seen has a picture and a play button. The other cards stay locked and reveal no details. Pick a card to watch its full scene automatically. Pause, mute or choose **Watch again** during playback. Use **Gallery** or **Esc** to go back, then close the gallery to resume your game.
+
+Gallery replays leave your catches, releases and current ending untouched. To try for a different outcome, use **Replay ending** on the game's normal end screen.
+
+Discoveries survive new mornings and reloads in the same browser when local storage is available. Older saves can import the ending still on their end screen. The previous version kept no history of earlier endings.
 
 ## Run locally
 
@@ -54,8 +62,9 @@ The game uses TypeScript, Three.js, Web Audio, and Vite. The characters, scenery
 - [Atmosphere](src/atmosphere.ts) and [lake encounters](src/haunting.ts) follow the same catch progression as the angler and sound effects.
 - [The ending](src/finale.ts) moves the angler and the creature’s line between scenes. The camera, effects and controls follow the same [game clock](src/game.ts).
 - [The glass tank](src/tank.ts) shares models and a single WebGL context between the dock and the catch log.
+- [Ending records](src/endings.ts) keep each discovery separate from the live game. The [gallery](src/gallery.ts) creates its pictures from those records and plays back a copy of the round.
 - [Browser controls](src/main.ts) connect input, the HUD, and saved catches to the game.
-- [Unit tests](tests/unit/game.test.ts) exercise the rules without a graphics context.
+- [Unit tests](tests/unit) exercise the rules, gallery persistence, automatic replays and sound cues without a graphics context.
 
 Run `npm test` for the game tests, `npm run check` for formatting, and `npm run build` for type checking and production packaging.
 

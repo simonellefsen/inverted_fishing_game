@@ -14,6 +14,7 @@ function listen(t: TestContext) {
       return this
     },
     stop() {},
+    disconnect() {},
     start() {
       starts++
     },
@@ -112,4 +113,24 @@ test('cinematic cues fire only once per crossing and stop at all four endings', 
     sound.update(g)
     assert.equal(count(), last)
   }
+})
+
+test('returning from the gallery does not repeat the live sound cue', (t) => {
+  const { sound, count } = listen(t)
+  const game = new Game()
+  game.stage = 'sink'
+  sound.update(game)
+  const live = count()
+  const movie = new Game()
+  movie.stage = 'ending'
+  sound.update(movie)
+  assert.ok(count() > live)
+  const after = count()
+  sound.sync(game)
+  sound.update(game)
+  assert.equal(count(), after)
+  const silent = new Sound()
+  silent.sync(game)
+  silent.update(game)
+  assert.equal(count(), after)
 })

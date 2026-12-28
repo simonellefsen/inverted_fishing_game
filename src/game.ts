@@ -79,6 +79,13 @@ export type Stage =
   | 'ended'
   | 'escape'
   | 'escaped'
+export const endings = {
+  bait: { title: 'The end', line: 'You were the bait.' },
+  escape: { title: 'Secret ending', line: 'You got away.' },
+  rescue: { title: 'Rescued', line: 'They came back.' },
+  restored: { title: 'All seven united', line: 'The lake is free.' },
+} as const
+export type Ending = keyof typeof endings
 export type Loss = 'Too soon!' | 'Got away!' | 'Line snapped!' | 'Rescued!'
 export const flightTime = 0.88,
   diveTime = 3.45,
@@ -166,6 +173,7 @@ export class Game {
   private dawn: number
   private lastLanding = -Infinity
   private attemptedCut = false
+  private playback?: Ending
   cutAt = 0
   crew: Catch[] = []
   constructor(log: Catch[] = [], dawn = 0, escapedAt: number | string | null = null) {
@@ -173,11 +181,30 @@ export class Game {
     this.dawn = Number.isSafeInteger(dawn) && dawn >= 0 && dawn <= log.length ? dawn : 0
     if (this.finalCatch) {
       this.catch = log.at(-1)!
+      // Reloading during the last choice or movie must not award an unseen ending.
+      if (escapedAt === 'pending:' + log.length) {
+        this.set('caught')
+        return
+      }
       // A release from the end screen only affects the next replay.
       if (escapedAt === 'rescue:' + log.length) this.crew = this.rescueParty()
       if (escapedAt === 'restored:' + log.length && this.allFree) this.crew = this.freedCatches
       this.set(this.crew.length || String(escapedAt) === String(log.length) ? 'escaped' : 'ended')
     }
+  }
+  get outcome(): Ending | undefined {
+    if (this.stage === 'ended') return 'bait'
+    if (this.stage !== 'escaped') return
+    return this.restoring ? 'restored' : this.crew.length ? 'rescue' : 'escape'
+  }
+  // The gallery watches an isolated round. The normal Replay ending
+  // button still lets the player make a different choice.
+  static watch(ending: Ending, catches: Catch[], crew: Catch[]) {
+    const movie = new Game(catches.map((c) => ({ ...c })))
+    movie.set('ending')
+    movie.playback = ending
+    movie.crew = crew.map((c) => ({ ...c }))
+    return movie
   }
   get savedEscape() {
     if (this.stage !== 'escaped') return null
@@ -244,6 +271,7 @@ export class Game {
   get canCut() {
     return (
       this.stage === 'ending' &&
+      !this.playback &&
       !this.crew.length &&
       !this.attemptedCut &&
       this.elapsed >= this.cutStart &&
@@ -435,7 +463,9 @@ export class Game {
         if (this.elapsed >= this.safeTime) this.set('escaped')
         break
       case 'ending':
-        if (this.crew.length && this.elapsed >= finale.rescueCut) this.breakLine()
+        if (this.playback === 'escape' && this.elapsed >= (finale.cutStart + finale.cutEnd) / 2)
+          this.breakLine()
+        else if (this.crew.length && this.elapsed >= finale.rescueCut) this.breakLine()
         else if (this.elapsed >= finale.finish) this.set('ended')
         break
       case 'land':

@@ -1129,3 +1129,290 @@ blockquote {
     margin-top: 10px;
   }
 }
+
+/* The gallery uses the game's own final frames as postcards. */
+#galleryButton {
+  padding: 0 16px;
+}
+#galleryButton svg {
+  color: var(--gold);
+}
+.cinematic:has(#finale[hidden]) #galleryButton {
+  display: none;
+}
+#gallery {
+  color: var(--cream);
+  background: #102e43;
+  width: min(94vw, 730px);
+  max-width: 96vw;
+  max-height: 92dvh;
+  border-color: #39768b;
+  padding: clamp(16px, 3vw, 26px);
+  box-shadow:
+    0 0 0 4px #102231,
+    0 8px #081926,
+    0 18px 74px #0006;
+}
+#gallery::backdrop {
+  background: radial-gradient(ellipse at 50% 15%, #225a73, #061626);
+}
+#closeGallery {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 28px;
+  padding-bottom: 5px;
+  background: #1b4860;
+  border: 2px solid #49819a;
+}
+#closeGallery:focus:not(:focus-visible) {
+  outline: none;
+}
+#album h2 {
+  font-size: clamp(23px, 6.6vw, 40px);
+  margin: 2px 0 5px;
+}
+#discovered {
+  color: #90f0de;
+  font-size: clamp(15px, 3.8vw, 18px);
+}
+#postcards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 2.1vw, 18px);
+  margin: clamp(14px, 2.4vw, 24px) 0 16px;
+}
+.postcard {
+  flex-direction: column;
+  border: 2px solid #e8bc5c;
+  box-shadow: 0 4px #091c29;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #204a5d;
+  touch-action: pan-y;
+  padding: 0;
+}
+.postcard:disabled {
+  color: #99bfcd;
+  border-color: #31586d;
+  background: #14354b;
+}
+.art {
+  position: relative;
+  aspect-ratio: 16/9;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.postcard:disabled .art {
+  background: center/cover url(./mystery.svg);
+}
+.art svg {
+  width: 16%;
+  filter: drop-shadow(0 3px #142c41);
+  color: #a0c8d3;
+}
+.art span {
+  position: absolute;
+  top: 8%;
+  left: 5%;
+  background: #071e32c9;
+  color: var(--cream);
+  border-radius: 12px;
+  padding: 2px 8px;
+  font-size: clamp(12px, 2.9vw, 15px);
+}
+.art canvas {
+  width: 100%;
+  height: 100%;
+}
+.postcard b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: clamp(38px, 6.2vh, 50px);
+  font-size: clamp(13px, 3.45vw, 20px);
+  padding: 4px;
+}
+.postcard:enabled b:before {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 0.65em solid var(--gold);
+  border-block: 0.42em solid transparent;
+}
+#galleryNote {
+  font-size: clamp(14px, 3.2vw, 16px);
+  color: #bcdae6;
+}
+#game.watching > :not(#view, #gallery) {
+  display: none;
+}
+#gallery.watching {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background: radial-gradient(ellipse at 50% 50%, transparent 34%, #06021090 96%);
+  padding: 0;
+}
+#gallery.watching::backdrop {
+  background: none;
+  backdrop-filter: none;
+}
+#gallery.snap {
+  background: #050209;
+}
+#gallery.complete {
+  background: linear-gradient(#050209eb, #09020a55 40%, transparent 55%, #05020adc 90%);
+}
+#gallery.safe {
+  background: linear-gradient(#0b1c3bcc, transparent 42%, transparent 66%, #0c193fae 96%);
+}
+#player {
+  outline: none;
+  position: absolute;
+  inset: 0;
+}
+#movieControls {
+  position: absolute;
+  inset: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto
+    max(12px, env(safe-area-inset-left));
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  z-index: 1;
+}
+#backToGallery {
+  border-radius: 32px;
+  background: #10293ee8;
+  border: 2px solid #488495;
+  padding: 0 16px 0 9px;
+  gap: 4px;
+  min-height: 46px;
+  margin-right: auto;
+}
+#movieControls .navbutton {
+  background: #10293ee8;
+  border-color: #488495;
+}
+#movieSound:not(.muted) .off,
+#movieSound.muted .on,
+#gallery.paused .stop,
+#gallery:not(.paused) .play {
+  display: none;
+}
+#moviePause svg {
+  stroke: none;
+  fill: currentColor;
+}
+#movieEnd {
+  animation: surface-again 1s ease-out;
+  padding-top: max(14dvh, 68px);
+}
+#movieEnd span {
+  text-transform: uppercase;
+  letter-spacing: 0.34em;
+  font-size: clamp(13px, 2vh, 20px);
+  color: #ffb075;
+}
+#movieEnd h2 {
+  margin-top: 0.13em;
+  font-size: min(10vw, 10vh);
+  text-shadow:
+    0 0.044em #ce351b,
+    0 0.082em #6b091e,
+    0 0.11em 0.38em #13010b;
+}
+#gallery.safe #movieEnd span {
+  color: #b5fff8;
+}
+#gallery.safe #movieEnd h2 {
+  text-shadow:
+    0 0.044em #21858f,
+    0 0.082em #13395e,
+    0 0.11em 0.38em #101c43;
+}
+#continueMovie,
+#repeatMovie {
+  color: var(--ink);
+  position: absolute;
+  inset: auto 0 max(6%, env(safe-area-inset-bottom));
+  width: max-content;
+  margin: auto;
+  font-size: clamp(18px, 3vh, 28px);
+}
+#continueMovie {
+  top: 0;
+  bottom: 0;
+  height: max-content;
+}
+@media (max-width: 740px), (max-height: 520px) {
+  #galleryButton {
+    padding: 0;
+  }
+  #galleryButton span {
+    display: none;
+  }
+  #game h1 {
+    width: min(34vw, calc(100vw - 258px));
+  }
+}
+@media (max-width: 370px) {
+  #game nav {
+    gap: 4px;
+    right: 7px;
+  }
+  #game h1 {
+    width: calc(100vw - 232px);
+    left: 7px;
+  }
+  #gallery {
+    padding-inline: 10px;
+  }
+  #closeGallery {
+    right: 6px;
+    top: 6px;
+  }
+}
+@media (max-height: 700px) and (min-width: 540px) {
+  #gallery {
+    width: min(92vw, 100dvh);
+    padding: 14px 18px;
+  }
+  #album h2 {
+    font-size: 28px;
+  }
+  #postcards {
+    margin: 10px 0 14px;
+    gap: 10px;
+  }
+  .postcard b {
+    min-height: 35px;
+    font-size: 16px;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #gallery {
+    width: min(94vw, 780px);
+    padding: 13px;
+  }
+  #postcards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .postcard b {
+    font-size: 14px;
+    min-height: 44px;
+  }
+}
