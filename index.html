@@ -186,7 +186,8 @@
             </li>
           </ol>
           <p id="helpTip">
-            Other swimmers may help. Leave the line slack to let them complete a rescue.
+            Other swimmers may help. Leave the line slack to let them complete a rescue. You can also
+            release swimmers from the glass tank.
           </p>
           <button class="primary" id="resume">Resume</button>
           <button class="secondary" id="restart">Return to dock</button>
@@ -196,7 +197,7 @@
           <p id="stats"></p>
           <div id="collection">
             <section id="aquarium">
-              <div id="glass" aria-label="Glass tank with the catches listed below"></div>
+              <div id="glass" aria-label="Glass tank with the swimmers still in captivity"></div>
               <div id="pages">
                 <button id="newer" aria-label="Newer catches">
                   <svg viewBox="0 0 24 24"><path d="M15 5L8 12L15 19" /></svg>
@@ -207,7 +208,13 @@
                 </button>
               </div>
             </section>
-            <div id="list"></div>
+            <section id="records">
+              <div id="freedom" hidden role="status">
+                <div id="hearts" aria-hidden="true"></div>
+                <span id="releaseStatus"></span>
+              </div>
+              <div id="list"></div>
+            </section>
           </div>
         </section>
       </dialog>

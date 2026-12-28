@@ -1,6 +1,6 @@
 import './style.css'
 import * as T from 'three'
-import { Game, readLog, swimmers, finale, tankSize } from './game'
+import { Game, readLog, swimmers, finale, tankSize, rescueCrewSize } from './game'
 import { surface } from './surface'
 import { depths } from './depths'
 import { Sound } from './audio'
@@ -44,10 +44,18 @@ function load() {
     return new Game(
       readLog(localStorage.getItem(storageKey)),
       Number(localStorage.getItem(dawnKey)),
-      Number(localStorage.getItem(escapeKey)),
+      localStorage.getItem(escapeKey),
     )
   } catch {
     return new Game()
+  }
+}
+function saveLog() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(game.log))
+    return true
+  } catch {
+    return false
   }
 }
 const game = load()
@@ -93,7 +101,7 @@ function close() {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
 function open(book = false) {
-  if (panel.open) return
+  if (panel.open || (book && (game.stage === 'ending' || game.stage === 'escape'))) return
   game.interrupt()
   game.paused = true
   sound.pause()
@@ -117,7 +125,27 @@ function open(book = false) {
   panel.scrollTop = 0
   if (book) resize()
 }
+function showReleases() {
+  el('freedom').hidden = !game.log.length
+  const n = game.releasedToday.length
+  const enough = n >= rescueCrewSize
+  el('hearts').replaceChildren()
+  for (let i = 0; i < rescueCrewSize; i++) {
+    const heart = document.createElement('span')
+    heart.textContent = '♥'
+    heart.classList.toggle('filled', i < n)
+    el('hearts').append(heart)
+  }
+  el('releaseStatus').textContent = enough
+    ? game.finished && !game.crew.length
+      ? 'They’re waiting. Replay the ending.'
+      : n + ' released today. They remember.'
+    : n + ' of ' + rescueCrewSize + ' released today'
+}
 function showPage() {
+  dock.tank.leaving.clear()
+  showReleases()
+  el('list').scrollTop = 0
   el('newer').toggleAttribute('disabled', page === 0)
   el('older').toggleAttribute('disabled', page + 1 >= game.tankCount)
   el('pages').classList.toggle('single', game.tankCount === 1)
@@ -133,11 +161,30 @@ function showPage() {
       const no = document.createElement('small'),
         name = document.createElement('b'),
         size = document.createElement('span')
-      no.textContent = '#' + (game.log.length - page * tankSize - i)
+      const index = game.log.length - page * tankSize - i - 1
+      no.textContent = '#' + (index + 1)
       no.style.borderLeftColor = person.shirt
       name.textContent = person.name
       size.textContent = c.length + ' cm · ' + c.mass + ' g'
-      row.append(no, name, size)
+      const details = document.createElement('div')
+      details.append(name, size)
+      const release = document.createElement('button')
+      const markReleased = () => {
+        release.disabled = true
+        release.textContent = 'Released'
+        release.setAttribute('aria-label', person.name + ' released')
+      }
+      release.textContent = 'Release'
+      release.setAttribute('aria-label', 'Release ' + person.name + ', catch ' + (index + 1))
+      if (c.releasedOn !== undefined) markReleased()
+      release.onclick = () => {
+        if (!game.releaseSwimmer(index)) return
+        dock.tank.leaving.set(game.log[index], tankTime)
+        markReleased()
+        showReleases()
+        if (!saveLog()) el('releaseStatus').textContent += ' · Session only'
+      }
+      row.append(no, details, release)
       el('list').append(row)
     })
 }
@@ -301,13 +348,18 @@ function ui(deep: boolean) {
     rescued: 'They got away!',
     land: 'Reeling in…',
     caught: game.finalCatch ? game.lastWords : 'Cast again',
-    ending: game.canCut
-      ? 'Cut the line!'
-      : deep
-        ? 'The creature pulls you deeper.'
-        : 'The creature hooks the angler and drags the fish beneath the surface.',
-    escape: 'You cut the line and swim for the surface.',
-    escaped: 'Secret ending. You got away.',
+    ending:
+      game.crew.length && deep
+        ? 'The swimmers you released are coming back!'
+        : game.canCut
+          ? 'Cut the line!'
+          : deep
+            ? 'The creature pulls you deeper.'
+            : 'The creature hooks the angler and drags the fish beneath the surface.',
+    escape: game.crew.length
+      ? 'The swimmers cut the line and carry you to the surface.'
+      : 'You cut the line and swim for the surface.',
+    escaped: game.crew.length ? 'Rescued. They came back.' : 'Secret ending. You got away.',
     ended: 'The end. You were the bait.',
     lost: 'Try again',
   }
@@ -366,13 +418,17 @@ function ui(deep: boolean) {
     el('finale').hidden = !game.finished
     if (game.finished) {
       const escaped = stage === 'escaped'
-      el('endingName').textContent = escaped ? 'Secret ending' : 'The end'
-      el('outcome').textContent = escaped ? 'You got away.' : 'You were the bait.'
+      el('endingName').textContent = game.crew.length ? 'Rescued' : escaped ? 'Secret ending' : 'The end'
+      el('outcome').textContent = game.crew.length
+        ? 'They came back.'
+        : escaped
+          ? 'You got away.'
+          : 'You were the bait.'
       try {
-        if (escaped) localStorage.setItem(escapeKey, String(game.log.length))
+        if (game.savedEscape) localStorage.setItem(escapeKey, game.savedEscape)
         else localStorage.removeItem(escapeKey)
       } catch {
-        // Both endings can still be replayed without local storage.
+        // All endings can still be replayed without local storage.
       }
     }
     el('game').classList.toggle('reel', reel)
@@ -389,11 +445,7 @@ function ui(deep: boolean) {
       el('who').textContent = person.name
       el('details').textContent = c.length + ' cm  ·  ' + c.mass + ' g'
       el('quote').textContent = game.lastWords
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(game.log))
-      } catch {
-        el('eyebrow').textContent += ' · Session only'
-      }
+      if (!saveLog()) el('eyebrow').textContent += ' · Session only'
     }
     if (stage === 'lost') {
       el('eyebrow').textContent = game.loss === 'Rescued!' ? 'Two got away' : 'Empty hook'

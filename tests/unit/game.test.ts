@@ -419,3 +419,129 @@ test('failure never advances the lake, and morning keeps a persistent lifetime l
     assert.equal(new Game(game.log, bad).dread, 2)
   }
 })
+
+test('releasing a catch once keeps its record, duplicate catches and lake progression intact', () => {
+  const entry = { id: 1, length: 26, mass: 233 }
+  const game = new Game([entry, entry])
+  game.paused = true
+  const level = game.dread
+  assert.equal(game.releaseSwimmer(0), true)
+  assert.equal(game.releaseSwimmer(0), false)
+  assert.equal(game.releaseSwimmer(2), false)
+  assert.equal(game.releaseSwimmer(-1), false)
+  assert.deepEqual(game.tank(), [{ ...entry, releasedOn: 0 }, entry])
+  assert.equal(game.dread, level)
+  assert.equal(game.catchesToday, 2)
+  const saved = new Game(readLog(JSON.stringify(game.log)))
+  assert.deepEqual(saved.releasedToday, [game.log[0]])
+  assert.equal(saved.releaseSwimmer(0), false)
+  assert.equal(saved.releaseSwimmer(1), true)
+  assert.equal(saved.releasedToday.length, 2)
+  const bad = ['0', null, -1, 0.1, 90, false].map((releasedOn) => ({ ...entry, releasedOn }))
+  assert.deepEqual(
+    readLog(JSON.stringify(bad)),
+    bad.map(() => entry),
+  )
+})
+
+test('three releases bring the swimmers back to cut the line on the seventh landing', () => {
+  const g = new Game()
+  for (let i = 0; i < 6; i++) {
+    land(bite((i % 3) * 0.3 + 0.15, g))
+    if (i % 2 === 0) {
+      assert.equal(g.releaseSwimmer(i), true)
+      assert.equal(g.catch.releasedOn, 0)
+    }
+    g.press()
+  }
+  reelIn(bite(0.75, g))
+  g.tick(landingTime)
+  assert.equal(g.stage, 'caught')
+  assert.equal(g.catchesToday, 7)
+  g.tick(finale.warning)
+  assert.equal(g.stage, 'ending')
+  assert.deepEqual(
+    g.crew.map((c) => c.id),
+    [0, 2, 4],
+  )
+  assert.equal(g.releaseSwimmer(6), false)
+  g.tick(finale.cutStart)
+  assert.equal(g.canCut, false)
+  g.tap()
+  g.tick(finale.rescueCut - finale.cutStart - 0.01)
+  g.paused = true
+  g.tick(10)
+  assert.equal(g.stage, 'ending')
+  g.paused = false
+  g.tick(0.02)
+  assert.equal(g.stage, 'escape')
+  assert.ok(g.cutAt < finale.lunge)
+  assert.equal(g.savedEscape, null)
+  g.tick(finale.safe)
+  assert.equal(g.stage, 'escaped')
+  const saved = new Game(readLog(JSON.stringify(g.log)), 0, g.savedEscape)
+  assert.equal(saved.stage, 'escaped')
+  assert.deepEqual(saved.crew, g.crew)
+  assert.equal(saved.log.length, 7)
+  saved.replayEnding()
+  saved.tick(finale.rescueCut)
+  assert.equal(saved.stage, 'escape')
+  saved.tick(finale.safe)
+  assert.equal(saved.savedEscape, g.savedEscape)
+})
+
+test('two releases preserve both original endings, a third from the end screen affects replay', () => {
+  const game = new Game(replay().log)
+  game.touch = true
+  game.releaseSwimmer(0)
+  game.releaseSwimmer(1)
+  game.replayEnding()
+  game.tick(finale.finish)
+  assert.equal(game.stage, 'ended')
+  assert.equal(game.savedEscape, null)
+  game.replayEnding()
+  game.tick(game.cutStart)
+  game.tap()
+  game.tick(finale.safe)
+  assert.equal(game.stage, 'escaped')
+  assert.equal(game.savedEscape, '7')
+  game.releaseSwimmer(2)
+  game.releaseSwimmer(3)
+  const loaded = new Game(game.log, 0, game.savedEscape)
+  assert.deepEqual(loaded.crew, [])
+  assert.equal(loaded.stage, 'escaped')
+  loaded.replayEnding()
+  assert.equal(loaded.crew.length, 3)
+  loaded.tick(finale.rescueCut)
+  loaded.tick(finale.safe)
+  assert.equal(loaded.stage, 'escaped')
+  assert.equal(loaded.log.length, 7)
+})
+
+test('a new morning keeps old releases out of the tank but needs three new releases', () => {
+  const game = new Game(replay().log)
+  for (const i of [1, 2, 3]) game.releaseSwimmer(i)
+  game.replayEnding()
+  game.tick(finale.rescueCut)
+  game.tick(finale.safe)
+  const staleWin = game.savedEscape
+  game.newMorning()
+  assert.deepEqual(game.crew, [])
+  assert.deepEqual(game.releasedToday, [])
+  assert.equal(game.releaseSwimmer(1), false)
+  const today = new Game([...game.log, ...replay().log], 7, staleWin)
+  assert.equal(today.stage, 'ended')
+  assert.equal(today.tankCount, 2)
+  assert.equal(today.releaseSwimmer(0), true)
+  assert.equal(today.tank(1)[0].releasedOn, 7)
+  today.replayEnding()
+  today.tick(finale.finish)
+  assert.equal(today.stage, 'ended')
+  today.releaseSwimmer(8)
+  today.releaseSwimmer(13)
+  today.replayEnding()
+  today.tick(finale.rescueCut)
+  assert.equal(today.stage, 'escape')
+  assert.equal(today.catchesToday, 7)
+  assert.equal(today.releasedToday.length, 3)
+})

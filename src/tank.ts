@@ -155,8 +155,14 @@ export function holdingTank(dock: T.Scene) {
   })
   const make = miniatures()
   const occupants = group(root)
+  // Keep the released swimmer's spot until they clear the rim, even when
+  // several swimmers in identical shirts leave in quick succession.
+  const leaving = new Map<Catch, number>()
+  const swimTime = 0.62
   let ids = ''
-  function animate(catches: Catch[], t: number) {
+  function animate(records: Catch[], t: number) {
+    for (const [c, start] of leaving) if (t - start >= swimTime) leaving.delete(c)
+    const catches = records.filter((c) => c.releasedOn === undefined || leaving.has(c))
     const next = catches.map((c) => c.id).join(',')
     if (next !== ids) {
       occupants.clear()
@@ -180,24 +186,30 @@ export function holdingTank(dock: T.Scene) {
       const high = rows && i >= split
       const col = high ? i - split : i
       const n = rows ? (high ? count - split : split) : count
-      const phase = t + i * 1.85
+      const start = leaving.get(catches[i])
+      const rise = start === undefined ? 0 : (t - start) / swimTime
+      const phase = t + i * 1.85 + rise * 1.65
       const spacing = Math.min(2.15, 5.49 / n)
       person.position.set(
         (col - (n - 1) / 2) * spacing + 0.1 * sin(phase),
         (rows ? (high ? 2.16 : 1.04) : 1.57) + 0.079 * sin(phase * 1.7),
         0.16 * cos(phase),
       )
+      person.position.y += rise * rise * 4.4
       person.scale.setScalar(rows ? 0.57 : count > 3 ? 0.85 : 0.98)
       person.rotation.set(-0.09, 0.31 * sin(phase * 1.16), 0.28 * cos(phase * 1.34))
       for (const s of [0, 1]) {
         const side = s ? 1 : -1
-        person.children[s + 1].rotation.z = side * (1.73 + 0.65 * sin(phase * 4 + side))
+        person.children[s + 1].rotation.z = side * (1.73 + 0.65 * sin(phase * 4 + side) + rise * 1.44)
         person.children[s + 3].rotation.x = side * 0.59 * sin(phase * 5.2)
       }
     })
   }
   function onDock(catches: Catch[], t: number) {
-    if (root.parent !== dock) dock.add(root)
+    if (root.parent !== dock) {
+      leaving.clear()
+      dock.add(root)
+    }
     root.position.set(-2.67, 0.654, 1.89)
     root.rotation.set(0, -0.24, 0)
     root.scale.setScalar(0.235)
@@ -215,5 +227,5 @@ export function holdingTank(dock: T.Scene) {
     camera.updateProjectionMatrix()
     animate(catches, t)
   }
-  return { scene, camera, root, onDock, inspect }
+  return { scene, camera, root, onDock, inspect, leaving }
 }

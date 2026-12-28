@@ -167,6 +167,7 @@ export function surface(renderer: T.WebGLRenderer) {
   waving.root.scale.setScalar(0.69)
   far.root.scale.setScalar(0.55)
   catchModel.root.scale.setScalar(0.76)
+  const wakes = fish.friends.people.map(() => ripples(scene))
   const waves = ripples(scene),
     distant = ripples(scene),
     splash = ripples(scene)
@@ -219,11 +220,23 @@ export function surface(renderer: T.WebGLRenderer) {
     view(t, level)
     const beast = haunt(t, level, ended || free)
     fish.attach(scene)
-    const panic = ending
+    let panic = ending
       ? pullFromDock(elapsed, fish, beast, camera)
       : free
         ? resurface(aboveWater, t, fish, camera)
         : 0
+    const rescued = free && game.crew.length > 0
+    if (rescued) {
+      fish.friends.surface(game.crew, t, aboveWater)
+      const settle = fade(aboveWater, 1, 2.75)
+      camera.position.z += 0.4 * settle
+      fish.fish.position.y += 0.08 * settle
+      panic *= 1 - settle
+    }
+    wakes.forEach((wake, i) => {
+      const { x, y, z } = fish.friends.people[i].root.position
+      wake(t + i, x, z, rescued ? 0.52 * fade(y, -0.32, -0.13) : 0)
+    })
     if (free) impact(finale.splash + (aboveWater < 0.92 ? aboveWater : aboveWater - 1.24), 0.31, -1.6)
     else impact(sequence)
     lostHat.visible = ended || free
@@ -280,7 +293,7 @@ export function surface(renderer: T.WebGLRenderer) {
       catchLight.intensity = 2.1
       catchLight.position.copy(lostHat.position).add(v(0.4, 0.78, 0.69))
     }
-    catchModel.root.visible = win && drop < 1 && deposit < 1
+    catchModel.root.visible = win && drop < 1 && deposit < 1 && game.catch.releasedOn === undefined
     if (win) {
       catchModel.pose(game.catch.id, t, 1, true)
       catchModel.root.position.copy(float.position).add(v(0.034, -0.694, 0.031))

@@ -289,7 +289,8 @@ export function depths(angler: Quarry) {
     if (ending) {
       const { root, gape, upper, lower, maw } = monster
       const entry = fade(elapsed, finale.underwater - 0.24, finale.underwater + 0.86)
-      const drag = fade(elapsed, finale.underwater + 0.69, finale.lunge + 0.15)
+      const assisted = game.crew.length > 0
+      const drag = fade(elapsed, finale.underwater + 0.69, finale.lunge + 0.15) * (assisted ? 0.55 : 1)
       const rush = fade(elapsed, finale.lunge, finale.snap)
       const recoil = fade(age, 0, 0.43)
       const flee = fade(age, 0.44, finale.surface)
@@ -337,6 +338,13 @@ export function depths(angler: Quarry) {
       const anchor = gape.localToWorld(v(1.35 * (1 - drag), -1.47, 0))
       if (escaping) angler.sever(age, anchor)
       else angler.snare(elapsed, anchor, game.canCut)
+      if (assisted) {
+        angler.friends.dive(game.crew, t, elapsed, age, angler.cutPoint)
+        const arrival = fade(elapsed, finale.underwater, finale.rescueCut - 0.26)
+        camera.position.z += Math.max(0.58, 4.95 / aspect - camera.position.z) * arrival
+        camera.position.x -= 0.28 * arrival + 0.28 * recoil * narrow
+        light.intensity += 1.74 * arrival
+      }
       camera.position.y -= 1.09 * scale * drag * (1 - rush)
       camera.position.z -= 0.74 * drag * (1 - rush)
       lamp.position.copy(angler.mouth()).add(v(0.26, 0.13, 0.53))

@@ -62,7 +62,8 @@ export const swimmers = [
     mass: 219,
   },
 ]
-export type Catch = { id: number; length: number; mass: number }
+// The log offset at dawn identifies a day, including day zero in older saves.
+export type Catch = { id: number; length: number; mass: number; releasedOn?: number }
 export type Stage =
   | 'ready'
   | 'power'
@@ -83,7 +84,8 @@ export const flightTime = 0.88,
   diveTime = 3.45,
   landingTime = 1.6,
   rescueTime = 1.85,
-  tankSize = 7
+  tankSize = 7,
+  rescueCrewSize = 3
 
 // Seconds on the game clock. The camera, sound and controls all pause together.
 export const finale = {
@@ -96,10 +98,11 @@ export const finale = {
   underwater: 5.38,
   cutStart: 6.62,
   cutEnd: 7.34,
+  rescueCut: 8.07,
   lunge: 9.18,
   snap: 9.68,
   finish: 11.5,
-  // Measured from the instant the player cuts the line.
+  // Measured from the instant the line breaks.
   surface: 2.26,
   safe: 5.76,
 } as const
@@ -108,14 +111,21 @@ export function readLog(input: string | null): Catch[] {
   try {
     const data = JSON.parse(input ?? '[]')
     if (Array.isArray(data))
-      return data.filter(
-        (c) =>
-          c &&
-          Number.isInteger(c.id) &&
-          swimmers[c.id] &&
-          Number.isFinite(c.length) &&
-          Number.isFinite(c.mass),
-      )
+      return data
+        .filter(
+          (c) =>
+            c &&
+            Number.isInteger(c.id) &&
+            swimmers[c.id] &&
+            Number.isFinite(c.length) &&
+            Number.isFinite(c.mass),
+        )
+        .map(({ id, length, mass, releasedOn }) => {
+          const c: Catch = { id, length, mass }
+          if (Number.isSafeInteger(releasedOn) && releasedOn >= 0 && releasedOn <= data.length)
+            c.releasedOn = releasedOn
+          return c
+        })
   } catch {
     /* Invalid local records can be discarded. */
   }
@@ -155,13 +165,36 @@ export class Game {
   private lastLanding = -Infinity
   private attemptedCut = false
   cutAt = 0
-  constructor(log: Catch[] = [], dawn = 0, escapedAt = 0) {
+  crew: Catch[] = []
+  constructor(log: Catch[] = [], dawn = 0, escapedAt: number | string | null = null) {
     this.log = log
     this.dawn = Number.isSafeInteger(dawn) && dawn >= 0 && dawn <= log.length ? dawn : 0
     if (this.finalCatch) {
       this.catch = log.at(-1)!
-      this.set(escapedAt === log.length ? 'escaped' : 'ended')
+      // A release from the end screen only affects the next replay.
+      if (escapedAt === 'rescue:' + log.length) this.crew = this.returningSwimmers()
+      this.set(this.crew.length || String(escapedAt) === String(log.length) ? 'escaped' : 'ended')
     }
+  }
+  get savedEscape() {
+    if (this.stage !== 'escaped') return null
+    return (this.crew.length ? 'rescue:' : '') + this.log.length
+  }
+  get releasedToday() {
+    return this.log.filter((c) => c.releasedOn === this.dawn)
+  }
+  private returningSwimmers() {
+    const released = this.releasedToday
+    return released.length >= rescueCrewSize ? released.slice(0, rescueCrewSize) : []
+  }
+  releaseSwimmer(index: number) {
+    const c = this.log[index]
+    if (!c || c.releasedOn !== undefined || this.stage === 'ending' || this.stage === 'escape')
+      return false
+    const released = { ...c, releasedOn: this.dawn }
+    this.log[index] = released
+    if (this.catch === c && index === this.log.length - 1) this.catch = released
+    return true
   }
   get finished() {
     return this.stage === 'ended' || this.stage === 'escaped'
@@ -176,6 +209,7 @@ export class Game {
   get canCut() {
     return (
       this.stage === 'ending' &&
+      !this.crew.length &&
       !this.attemptedCut &&
       this.elapsed >= this.cutStart &&
       this.elapsed < this.cutEnd
@@ -235,6 +269,7 @@ export class Game {
   }
   private set(stage: Stage) {
     if (stage === 'ending' || stage === 'ready') {
+      this.crew = stage === 'ending' ? this.returningSwimmers() : []
       this.attemptedCut = false
       this.cutAt = 0
     }
@@ -246,6 +281,10 @@ export class Game {
     if (this.finalCatch) return
     this.set('ready')
     this.power = this.tension = this.progress = this.slack = this.rescue = 0
+  }
+  private breakLine() {
+    this.cutAt = this.elapsed
+    this.set('escape')
   }
   private lose(reason: Loss) {
     this.loss = reason
@@ -263,10 +302,7 @@ export class Game {
         // Take only the first press under water. Holding the reel or
         // repeatedly tapping through the scene cannot guarantee an escape.
         if (this.elapsed >= finale.underwater && !this.attemptedCut) {
-          if (this.canCut) {
-            this.cutAt = this.elapsed
-            this.set('escape')
-          }
+          if (this.canCut) this.breakLine()
           this.attemptedCut = true
         }
         break
@@ -363,7 +399,8 @@ export class Game {
         if (this.elapsed >= finale.safe) this.set('escaped')
         break
       case 'ending':
-        if (this.elapsed >= finale.finish) this.set('ended')
+        if (this.crew.length && this.elapsed >= finale.rescueCut) this.breakLine()
+        else if (this.elapsed >= finale.finish) this.set('ended')
         break
       case 'land':
         if (this.elapsed >= landingTime) {

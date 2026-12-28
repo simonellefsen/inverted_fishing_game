@@ -2,6 +2,7 @@ import * as T from 'three'
 import { fade } from './atmosphere'
 import { finale as cue } from './game'
 import { angler } from './angler'
+import { rescuers } from './rescuers'
 import { ball, clamp, cos, curve, flat, group, mix, random, ring, rod, sin, tau, v } from './shape'
 
 // Keep one actor and hook across both cameras. The hook's origin is its sharp
@@ -9,6 +10,7 @@ import { ball, clamp, cos, curve, flat, group, mix, random, ring, rod, sin, tau,
 export function quarry(scene: T.Scene) {
   const actor = angler(scene)
   const { rig, fish, cap } = actor
+  const friends = rescuers(rig, fish)
   const trap = group(rig)
   const hook = group(trap)
   const silver = new T.MeshStandardMaterial({
@@ -57,6 +59,7 @@ export function quarry(scene: T.Scene) {
   function attach(world: T.Scene, size = 1) {
     if (rig.parent !== world) world.add(rig)
     rig.visible = true
+    friends.root.visible = false
     trap.visible = false
     fish.position.set(-2.36, 1.66, 0.61)
     fish.scale.setScalar(size)
@@ -104,7 +107,7 @@ export function quarry(scene: T.Scene) {
     for (const ray of burst.children) ray.scale.x = 1 - fade(age, 0.1, 0.36)
     cord.color.set(age < 0.23 ? '#cfffff' : '#ffae78')
   }
-  return { ...actor, attach, snare, sever, cutPoint }
+  return { ...actor, attach, snare, sever, cutPoint, friends }
 }
 
 export type Quarry = ReturnType<typeof quarry>
