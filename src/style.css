@@ -1416,3 +1416,179 @@ blockquote {
     min-height: 44px;
   }
 }
+
+/* The title and menu share the sunny dock with the game. */
+#cover {
+  display: contents;
+}
+#game:not(.menu) #mainMenu,
+#game.menu > :not(#view, #cover, #gallery, .prompt, noscript) {
+  display: none;
+}
+#game.menu:where(:not(.watching)) #cover {
+  --title-width: min(43vw, 67dvh, 610px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 4dvh, 44px);
+  justify-content: center;
+  align-items: center;
+  position: absolute;
+  right: max(5vw, env(safe-area-inset-right));
+  top: env(safe-area-inset-top);
+  bottom: env(safe-area-inset-bottom);
+  width: var(--title-width);
+}
+#game.menu h1 {
+  position: static;
+  display: block;
+  opacity: 1;
+  width: 100%;
+  line-height: 0;
+  filter: drop-shadow(0 6px 0 #10354a3d);
+}
+#mainMenu {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: min(100%, max(300px, 78%));
+  gap: clamp(12px, 2.1dvh, 22px);
+}
+#mainMenu button:where(:not(#install)) {
+  font:
+    400 clamp(19px, min(3dvh, 3vw), 34px)/1 'Lilita One',
+    sans-serif;
+  gap: 0.45em;
+  padding: 0 0.7em;
+  height: clamp(48px, 7.8dvh, 84px);
+}
+#mainMenu button.primary {
+  padding-inline: 0.35em;
+  height: clamp(56px, 9dvh, 96px);
+  font-size: clamp(21px, min(3.8dvh, 3.2vw), 38px);
+}
+#mainMenu button svg {
+  width: 1em;
+  flex-shrink: 0;
+}
+#mainMenu button.navbutton svg {
+  color: var(--gold);
+}
+#mainMenu small {
+  font:
+    600 clamp(14px, 1.9dvh, 20px)/1 'Fredoka',
+    sans-serif;
+  white-space: nowrap;
+  padding: 0.3em 0.55em;
+  background: #061f32a3;
+  color: #fff6ce;
+  text-shadow: none;
+  border-radius: 26px;
+}
+#mainMenu .primary small {
+  background: #fff2b0;
+  color: var(--ink);
+}
+#mainMenu button:disabled {
+  color: #bed1d9;
+  background: #294659ed;
+  box-shadow: 0 3px #0e2332;
+}
+#mainMenu button:disabled svg {
+  color: inherit;
+}
+#install {
+  background: #103345e8;
+  color: white;
+  align-self: center;
+  border: 2px solid #fff4daba;
+  border-radius: 28px;
+  min-height: 44px;
+  padding: 6px 16px;
+  margin-top: 0.4em;
+  gap: 8px;
+  font-size: clamp(15px, 2dvh, 19px);
+  font-weight: 600;
+}
+#install svg {
+  width: 1.2em;
+}
+.prompt {
+  padding: 26px 20px;
+}
+.prompt h2 {
+  font-size: clamp(26px, 7vw, 34px);
+}
+.prompt p {
+  line-height: 1.4;
+}
+.prompt form {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.prompt button {
+  padding: 0 16px;
+  font-size: 19px;
+  height: 50px;
+}
+#instructions .secondary {
+  margin-top: 12px;
+  min-height: 32px;
+}
+@media (max-aspect-ratio: 1/1) {
+  #game.menu #cover {
+    width: min(89vw, 52dvh, 480px);
+    right: 50%;
+    transform: translateX(50%);
+    justify-content: space-between;
+    top: max(4dvh, env(safe-area-inset-top));
+    bottom: max(4.5dvh, calc(env(safe-area-inset-bottom) + 10px));
+  }
+  #game.menu h1 {
+    width: min(100%, 44dvh);
+  }
+  #mainMenu {
+    width: min(100%, 380px);
+    gap: clamp(11px, 1.65dvh, 18px);
+  }
+  #mainMenu button:where(:not(#install)) {
+    font-size: clamp(19px, 2.65dvh, 28px);
+    height: clamp(44px, 6.6dvh, 72px);
+  }
+  #mainMenu button.primary {
+    font-size: clamp(21px, min(3.25dvh, 7vw), 32px);
+    height: clamp(50px, 7.8dvh, 80px);
+  }
+  #install {
+    margin-top: 0;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  #game.menu #cover {
+    width: min(48vw, 365px);
+    gap: 2.5dvh;
+    right: max(4vw, env(safe-area-inset-right));
+  }
+  #game.menu h1 {
+    width: min(100%, max(120px, calc((100dvh - 233px) * 1.8)));
+  }
+  #mainMenu {
+    width: min(100%, 290px);
+    gap: 10px;
+  }
+  #mainMenu button:where(:not(#install)) {
+    height: 44px;
+    font-size: 19px;
+  }
+  #mainMenu button.primary {
+    height: 48px;
+    font-size: 21px;
+  }
+  #install {
+    min-height: 40px;
+    margin-top: 0;
+  }
+}

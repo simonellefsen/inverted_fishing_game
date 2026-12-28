@@ -1,10 +1,12 @@
 import './style.css'
 import * as T from 'three'
-import { Game, endings, readLog, swimmers, finale, tankSize, rescueCrewSize } from './game'
+import { Game, endings, swimmers, finale, tankSize, rescueCrewSize } from './game'
 import { surface } from './surface'
 import { depths } from './depths'
 import { Sound } from './audio'
 import { endingGallery } from './gallery'
+import { setupInstall } from './install'
+import { loadGame, saveGame } from './save'
 
 const el = (id: string) => document.getElementById(id)!
 const panel = el('panel') as HTMLDialogElement
@@ -37,33 +39,19 @@ function updateInstructions() {
 updateInstructions()
 const cast = el('cast') as HTMLButtonElement
 const sound = new Sound()
-const storageKey = 'fishing-inversion.log.v1'
-const dawnKey = 'fishing-inversion.dawn.v1'
-const escapeKey = 'fishing-inversion.escape.v1'
-function load() {
-  try {
-    return new Game(
-      readLog(localStorage.getItem(storageKey)),
-      Number(localStorage.getItem(dawnKey)),
-      localStorage.getItem(escapeKey),
-    )
-  } catch {
-    return new Game()
-  }
+const saved = loadGame()
+const game = saved ?? new Game()
+let hasSave = !!saved
+let sessionOnly = false
+function checkpoint() {
+  sessionOnly = !saveGame(game)
+  return !sessionOnly
 }
-function saveLog() {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(game.log))
-    return true
-  } catch {
-    return false
-  }
-}
-const game = load()
 game.touch = isTouch
 el('game').classList.toggle('touch', isTouch)
 const canvas = document.createElement('canvas')
 if (!canvas.getContext('webgl2', { antialias: true })) {
+  el('game').classList.remove('menu')
   el('label').textContent = 'WebGL 2 unavailable'
   el('hint').textContent = 'Enable hardware acceleration to play.'
   throw new Error('WebGL 2 unavailable')
@@ -90,6 +78,65 @@ function resize() {
 resize()
 window.addEventListener('resize', resize)
 const gallery = endingGallery(game, sound, renderWorld, canvas, mute)
+const preview = new Game()
+const root = el('game')
+const menu = el('mainMenu')
+const confirmNew = el('confirmNew') as HTMLDialogElement
+const resume = el('continueGame') as HTMLButtonElement
+const start = el('newGame')
+function inMenu() {
+  return root.classList.contains('menu')
+}
+function showMenu() {
+  root.classList.add('menu')
+  resume.disabled = !hasSave
+  if (hasSave) {
+    menu.prepend(resume)
+    resume.className = 'primary'
+    start.className = 'navbutton'
+    el('saveInfo').textContent = sessionOnly
+      ? 'Session only'
+      : game.finished
+        ? 'Day complete'
+        : game.catchesToday + ' caught today'
+  }
+  el('galleryCount').textContent = gallery.count
+}
+function play() {
+  ui(renderWorld(game))
+  root.classList.remove('menu')
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  sound.unlock()
+}
+function startGame() {
+  confirmNew.close()
+  game.newGame()
+  checkpoint()
+  hasSave = true
+  previousStage = ''
+  sound.sync(game)
+  play()
+}
+start.onclick = () => {
+  if (game.log.length > 0) confirmNew.showModal()
+  else startGame()
+}
+el('startFresh').onclick = startGame
+resume.onclick = play
+el('menuGallery').onclick = gallery.open
+el('toMenu').onclick = () => {
+  panel.close()
+  game.paused = false
+  sound.sync(game)
+  showMenu()
+  resume.focus({ preventScroll: true })
+}
+// Import a completed save from before the gallery existed, even if the player
+// goes straight to the gallery or starts a new game from this screen.
+gallery.discover()
+showMenu()
+setupInstall()
+
 function close() {
   panel.close()
   if (inspecting) {
@@ -190,7 +237,7 @@ function showPage() {
         dock.tank.leaving.set(game.log[index], tankTime)
         markReleased()
         showReleases()
-        if (!saveLog()) el('releaseStatus').textContent += ' · Session only'
+        if (!checkpoint()) el('releaseStatus').textContent += ' · Session only'
       }
       row.append(no, details, release)
       el('list').append(row)
@@ -214,7 +261,7 @@ el('restart').onclick = () => {
 }
 el('freeLast').onclick = () => {
   game.chooseLast(true)
-  saveLog()
+  checkpoint()
 }
 el('keepLast').onclick = () => game.chooseLast(false)
 el('replay').onclick = () => {
@@ -224,12 +271,7 @@ el('replay').onclick = () => {
 }
 el('morning').onclick = el('again').onclick = () => {
   game.newMorning()
-  try {
-    localStorage.setItem(dawnKey, String(game.log.length))
-    localStorage.removeItem(escapeKey)
-  } catch {
-    /* This session still returns to daylight. */
-  }
+  checkpoint()
   close()
 }
 panel.oncancel = (e) => {
@@ -248,6 +290,7 @@ el('sound').onclick = () => {
 let pointer: number | undefined
 window.addEventListener('pointerdown', (e) => {
   if (
+    inMenu() ||
     e.button !== 0 ||
     game.paused ||
     !e.isPrimary ||
@@ -276,7 +319,7 @@ window.addEventListener('pointerdown', (e) => {
 })
 window.addEventListener('pointerup', (e) => {
   if (pointer === e.pointerId) {
-    if (!gallery.active) game.release()
+    if (!gallery.active && !inMenu()) game.release()
     pointer = undefined
   }
 })
@@ -302,6 +345,10 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyM') gallery.mute()
     return
   }
+  if (inMenu()) {
+    if (e.code === 'KeyG' && !document.querySelector('dialog[open]')) gallery.open()
+    return
+  }
   if (e.code === 'KeyG') gallery.open()
   if (e.code === 'Escape') {
     // Don't let this same keystroke dismiss the newly opened dialog.
@@ -320,13 +367,14 @@ window.addEventListener('keydown', (e) => {
   }
 })
 window.addEventListener('keyup', (e) => {
-  if (!gallery.active && (e.code === 'Space' || e.code === 'Enter')) game.release()
+  if (!gallery.active && !inMenu() && (e.code === 'Space' || e.code === 'Enter')) game.release()
 })
 function blur() {
   if (gallery.active) {
     gallery.pause()
     return
   }
+  if (inMenu()) return
   game.interrupt()
   if (
     !game.finished &&
@@ -447,6 +495,8 @@ function ui(deep: boolean) {
     if (game.lastChoice) el('quote').textContent = game.lastWords
   }
   if (stage !== previousStage) {
+    // Opening a save on the last choice or end screen is read-only.
+    const continuing = previousStage === ''
     previousStage = stage
     world.classList.toggle('cinematic', stage === 'ending' || stage === 'escape' || game.finished)
     world.classList.toggle('free', stage === 'escape' || stage === 'escaped')
@@ -458,12 +508,7 @@ function ui(deep: boolean) {
       el('endingName').textContent = title
       el('outcome').textContent = line
       gallery.discover()
-      try {
-        if (game.savedEscape) localStorage.setItem(escapeKey, game.savedEscape)
-        else localStorage.removeItem(escapeKey)
-      } catch {
-        // All endings can still be replayed without local storage.
-      }
+      if (!continuing) checkpoint()
     }
     el('game').classList.toggle('reel', reel)
     el('game').classList.toggle('bite', bite)
@@ -480,14 +525,7 @@ function ui(deep: boolean) {
       el('freeLast').textContent = 'Release ' + person.name
       el('details').textContent = c.length + ' cm  ·  ' + c.mass + ' g'
       el('quote').textContent = game.lastWords
-      if (!saveLog()) el('eyebrow').textContent += ' · Session only'
-      else if (game.finalCatch) {
-        try {
-          localStorage.setItem(escapeKey, 'pending:' + game.log.length)
-        } catch {
-          /* Session only. */
-        }
-      }
+      if (!continuing && !checkpoint()) el('eyebrow').textContent += ' · Session only'
     }
     if (stage === 'lost') {
       el('eyebrow').textContent = game.loss === 'Rescued!' ? 'Two got away' : 'Empty hook'
@@ -525,6 +563,11 @@ function draw(now: number) {
   previous = now
   if (gallery.active) {
     gallery.draw(dt)
+    return
+  }
+  if (inMenu()) {
+    preview.tick(dt)
+    renderWorld(preview)
     return
   }
   if (inspecting) {

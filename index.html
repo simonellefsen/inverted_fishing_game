@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#163849" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Fishing Inversion" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta
       name="description"
       content="A sunny day at the lake. A hungry fish on the dock. A little 3D fishing game with the roles reversed."
@@ -11,18 +16,50 @@
     <title>Fishing Inversion</title>
   </head>
   <body>
-    <main id="game">
+    <main id="game" class="menu">
       <div id="view" aria-hidden="true"></div>
       <div id="shade"></div>
-      <h1 aria-label="Fishing Inversion">
-        <svg viewBox="0 0 310 160" aria-hidden="true">
-          <defs>
-            <linearGradient id="warm" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#fff092" />
-              <stop offset="52%" stop-color="#ffce46" />
-              <stop offset="100%" stop-color="#ff9a19" />
-            </linearGradient>
-            <g id="title">
+      <div id="cover">
+        <h1 aria-label="Fishing Inversion">
+          <svg viewBox="0 0 310 160" aria-hidden="true">
+            <defs>
+              <linearGradient id="warm" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#fff092" />
+                <stop offset="52%" stop-color="#ffce46" />
+                <stop offset="100%" stop-color="#ff9a19" />
+              </linearGradient>
+              <g id="title">
+                <text
+                  x="21"
+                  y="85"
+                  font-size="81"
+                  letter-spacing="-2.6"
+                  textLength="261"
+                  lengthAdjust="spacingAndGlyphs"
+                >
+                  FISHING
+                </text>
+                <text
+                  x="30"
+                  y="135"
+                  font-size="55"
+                  letter-spacing="-.8"
+                  textLength="248"
+                  lengthAdjust="spacingAndGlyphs"
+                >
+                  INVERSION
+                </text>
+              </g>
+            </defs>
+            <g
+              transform="rotate(-5 155 83) skewX(-5) translate(7 0)"
+              stroke-linejoin="round"
+              style="paint-order: stroke"
+            >
+              <use href="#title" stroke="#132e40" stroke-width="16" transform="translate(0 5)" />
+              <use href="#title" stroke="#16354a" stroke-width="14" />
+              <use href="#title" fill="#498699" transform="translate(0 3)" />
+              <use href="#title" fill="#fff9df" />
               <text
                 x="21"
                 y="85"
@@ -30,50 +67,76 @@
                 letter-spacing="-2.6"
                 textLength="261"
                 lengthAdjust="spacingAndGlyphs"
+                fill="url(#warm)"
               >
                 FISHING
               </text>
-              <text
-                x="30"
-                y="135"
-                font-size="55"
-                letter-spacing="-.8"
-                textLength="248"
-                lengthAdjust="spacingAndGlyphs"
-              >
-                INVERSION
-              </text>
+              <g fill="#fffbe2" stroke="#16354a" stroke-width="4">
+                <path d="M22 28Q-4 18 2 9Q13 1 22 28Z" />
+                <path d="M16 40Q-1 48 0 38Q3 32 16 40Z" />
+                <path d="M284 97Q299 68 307 78Q315 88 284 97Z" />
+                <path d="M287 106Q307 99 304 110Q300 115 287 106Z" />
+              </g>
             </g>
-          </defs>
-          <g
-            transform="rotate(-5 155 83) skewX(-5) translate(7 0)"
-            stroke-linejoin="round"
-            style="paint-order: stroke"
-          >
-            <use href="#title" stroke="#132e40" stroke-width="16" transform="translate(0 5)" />
-            <use href="#title" stroke="#16354a" stroke-width="14" />
-            <use href="#title" fill="#498699" transform="translate(0 3)" />
-            <use href="#title" fill="#fff9df" />
-            <text
-              x="21"
-              y="85"
-              font-size="81"
-              letter-spacing="-2.6"
-              textLength="261"
-              lengthAdjust="spacingAndGlyphs"
-              fill="url(#warm)"
-            >
-              FISHING
-            </text>
-            <g fill="#fffbe2" stroke="#16354a" stroke-width="4">
-              <path d="M22 28Q-4 18 2 9Q13 1 22 28Z" />
-              <path d="M16 40Q-1 48 0 38Q3 32 16 40Z" />
-              <path d="M284 97Q299 68 307 78Q315 88 284 97Z" />
-              <path d="M287 106Q307 99 304 110Q300 115 287 106Z" />
-            </g>
-          </g>
-        </svg>
-      </h1>
+          </svg>
+        </h1>
+        <section id="mainMenu" aria-label="Main menu">
+          <button id="newGame" class="primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 4v16l14-8Z" fill="currentColor" />
+            </svg>
+            New game
+          </button>
+          <button id="continueGame" class="navbutton" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8" stroke-width="2.6" />
+            </svg>
+            Continue <small id="saveInfo">No save yet</small>
+          </button>
+          <button id="menuGallery" class="navbutton" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#filmstrip" /></svg>
+            Endings gallery <small id="galleryCount"></small>
+          </button>
+          <button id="install" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 9H4v12h16V9h-3M12 15V2m-5 5 5-5 5 5" />
+            </svg>
+            Add to Home Screen
+          </button>
+        </section>
+      </div>
+      <dialog
+        id="confirmNew"
+        class="prompt"
+        aria-labelledby="confirmTitle"
+        aria-describedby="replaceInfo"
+      >
+        <h2 id="confirmTitle">Start a new game?</h2>
+        <p id="replaceInfo">
+          This clears your catch log and starts a fresh day. Your unlocked endings will stay in the
+          gallery.
+        </p>
+        <form method="dialog">
+          <button class="navbutton" autofocus>Cancel</button>
+          <button class="primary" type="button" id="startFresh">Start new game</button>
+        </form>
+      </dialog>
+      <dialog id="installHelp" class="prompt" aria-labelledby="installTitle">
+        <h2 id="installTitle">Add to Home Screen</h2>
+        <p id="appleHelp" hidden>
+          Open this page in <b>Safari</b>. Tap <b>Share</b>, then <b>Add to Home Screen</b>. Turn on
+          <b>Open as Web App</b> if shown and tap <b>Add</b>.
+        </p>
+        <p id="androidHelp" hidden>
+          Open this page in <b>Chrome</b>. Tap <b>⋮</b> and look for
+          <b>Install and create shortcut</b> or <b>Add to Home screen</b>. Choose <b>Install</b>.
+        </p>
+        <p id="desktopHelp" hidden>
+          Look for the install icon in the address bar in <b>Chrome</b> or <b>Edge</b>. In
+          <b>Safari</b> on Mac, choose <b>File</b> and <b>Add to Dock</b>.
+        </p>
+        <form method="dialog"><button class="primary">Got it</button></form>
+      </dialog>
       <nav aria-label="Game controls">
         <button id="book" class="navbutton" aria-label="Catch log" title="Catch tank and log (L)">
           <svg viewBox="0 0 24 24">
@@ -90,9 +153,11 @@
           title="Endings gallery (G)"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="2" y="3" width="20" height="18" rx="3" />
-            <path d="M2 7h20M2 17h20M7 3v4m5-4v4m5-4v4M7 17v4m5-4v4m5-4v4" stroke-width="1.7" />
-            <path d="M10 9.5v5l5-2.5Z" fill="currentColor" stroke-width="1.3" />
+            <g id="filmstrip">
+              <rect x="2" y="3" width="20" height="18" rx="3" />
+              <path d="M2 7h20M2 17h20M7 3v4m5-4v4m5-4v4M7 17v4m5-4v4m5-4v4" stroke-width="1.7" />
+              <path d="M10 9.5v5l5-2.5Z" fill="currentColor" stroke-width="1.3" />
+            </g>
           </svg>
           <span>Endings</span>
         </button>
@@ -237,6 +302,7 @@
             release swimmers from the glass tank.
           </p>
           <button class="primary" id="resume">Resume</button>
+          <button class="secondary" id="toMenu">Main menu</button>
           <button class="secondary" id="restart">Return to dock</button>
           <button class="secondary" id="morning" hidden>Start a new morning · Keep catch log</button>
         </section>

@@ -8,6 +8,21 @@ You’re a fish with a bucket hat, a sunny spot on the dock, and a very sharp ho
 
 [Play Fishing Inversion in your browser](https://fishing-inversion.onrender.com/)
 
+The main menu opens on a sunny dock. Pick **New game** to start with an empty tank. If you have a catch log, the game asks before clearing it. **Continue** resumes a paused round or loads your last save. **Endings gallery** shows how many endings you’ve discovered.
+
+Catches, releases, new mornings and endings save automatically in this browser when local storage is available. If you close the game mid-cast, you’ll return to the dock with your last catch saved. To take a break without closing the game, choose **Pause** and **Main menu**. The round stays paused while you browse the gallery.
+
+### Add to Home Screen
+
+Open the [live game](https://fishing-inversion.onrender.com/) online and choose **Add to Home Screen**. You’ll get an install prompt or instructions for your browser.
+
+- **iPhone and iPad** — In Safari, tap **Share**, then **Add to Home Screen**. Turn on **Open as Web App** if shown, then tap **Add**. [Apple’s guide](https://support.apple.com/guide/iphone/iphea86e5236/ios)
+- **Android** — In Chrome, tap **Install** when prompted. You can also use Chrome’s menu and look for **Install and create shortcut** or **Add to Home screen**. [Google’s guide](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=en)
+
+Launch the game online once from the home screen so it can cache the game for offline play. Progress is local. There’s no account or cloud sync between devices or browser profiles.
+
+### Fishing controls
+
 **On a phone**, tap once to charge a cast and again to release it. When the lure dips, tap again to hook the swimmer. The reel starts automatically. Tap to ease off when the line pulls, then tap to reel again. The pause menu lets you switch to hold controls.
 
 **With a mouse or keyboard**, hold the primary mouse button or **Space**. Use the same control for the whole round.
@@ -26,15 +41,15 @@ Use the buttons at the top right to inspect the tank, open the endings gallery, 
 
 Each catch changes the lake. The sun sets over the first six catches. Land a seventh in the same day to see the ending. Repeat catches count, and missed bites and broken lines don’t.
 
-You can pause the ending using the pause button or **Esc**. Choose **Replay ending** to try again or **Start a new morning** to return to daylight and keep your catch log. Saves with seven or more catches since the last morning open on the most recent end screen.
+You can pause the ending using the pause button or **Esc**. Choose **Replay ending** to try again or **Start a new morning** to return to daylight and keep your catch log. After completing a day, **Continue** opens the most recent end screen.
 
 ## Endings gallery
 
-Tap the filmstrip button or press **G**. Each ending you’ve seen has a picture and a play button. The other cards stay locked and reveal no details. Pick a card to watch its full scene automatically. Pause, mute or choose **Watch again** during playback. Use **Gallery** or **Esc** to go back, then close the gallery to resume your game.
+Choose **Endings gallery** on the main menu, tap the filmstrip while playing, or press **G**. Each ending you’ve seen has a picture and a play button. The other cards stay locked and reveal no details. Pick a card to watch its full scene automatically. Pause, mute or choose **Watch again** during playback. Use **Gallery** or **Esc** to go back, then close the gallery to resume your game.
 
 Gallery replays leave your catches, releases and current ending untouched. To try for a different outcome, use **Replay ending** on the game's normal end screen.
 
-Discoveries survive new mornings and reloads in the same browser when local storage is available. Older saves can import the ending still on their end screen. The previous version kept no history of earlier endings.
+Discoveries survive new games, new mornings and reloads in the same browser when local storage is available. Older saves can import the ending still on their end screen. The previous version kept no history of earlier endings.
 
 ## Run locally
 
@@ -45,7 +60,7 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite. To make a portable copy, run `npm run build` and open **dist/index.html** directly in a browser. The HTML includes the game, fonts, icon, and license notices. You can also serve the build with `npm run preview`.
+Open the local address printed by Vite. To make a portable copy, run `npm run build` and open **dist/index.html** directly in a browser. The HTML includes the game, fonts, icon, and license notices. For installation and offline testing, serve the whole build with `npm run preview` on localhost or publish `dist` at the root of an HTTPS site. The service worker runs only in production builds.
 
 ## Host on Render
 
@@ -63,12 +78,13 @@ The game uses TypeScript, Three.js, Web Audio, and Vite. The characters, scenery
 - [The ending](src/finale.ts) moves the angler and the creature’s line between scenes. The camera, effects and controls follow the same [game clock](src/game.ts).
 - [The glass tank](src/tank.ts) shares models and a single WebGL context between the dock and the catch log.
 - [Ending records](src/endings.ts) keep each discovery separate from the live game. The [gallery](src/gallery.ts) creates its pictures from those records and plays back a copy of the round.
-- [Browser controls](src/main.ts) connect input, the HUD, and saved catches to the game.
+- [Browser controls](src/main.ts) connect the main menu, input and HUD to the game. [Saves](src/save.ts) use the original catch, day and ending keys.
+- [Installation](src/install.ts) uses the [web app manifest](public/manifest.webmanifest). Vite versions the [offline cache](src/service-worker.js) from the built game and icons. Each launch tries the network first and falls back to the stored copy.
 - [Unit tests](tests/unit) exercise the rules, gallery persistence, automatic replays and sound cues without a graphics context.
 
 Run `npm test` for the game tests, `npm run check` for formatting, and `npm run build` for type checking and production packaging.
 
-To check the full loop in a browser, try a short cast and a perfect cast. Miss a bite, snap the line, then land a catch by releasing on each warning. Continue to seven catches and check the sky, water and angler after each one. Pause as the fish goes under, resume, and wait for the end screen. Reload, replay the ending, and verify that the log still holds seven catches. Start a new morning, then confirm that the original daylight returns and the log survives. Repeat in portrait orientation and pause during a fight.
+To check the full loop in a browser, try a short cast and a perfect cast. Miss a bite, snap the line, then land a catch by releasing on each warning. Continue to seven catches and check the sky, water and angler after each one. Pause as the fish goes under, resume, and wait for the end screen. Reload, choose **Continue**, replay the ending, and verify that the log still holds seven catches. Start a new morning, then confirm that the original daylight returns and the log survives. Repeat in portrait orientation and pause during a fight.
 
 <details>
 <summary>Testing the alternate endings (spoilers)</summary>

@@ -91,7 +91,8 @@ export function endingGallery(
     })
   }
   function open() {
-    if (panel.open || game.paused || game.stage === 'ending' || game.stage === 'escape') return
+    if (panel.open || game.paused) return
+    if (!world.classList.contains('menu') && (game.stage === 'ending' || game.stage === 'escape')) return
     game.paused = true
     sound.pause()
     showCards()
@@ -184,6 +185,9 @@ export function endingGallery(
     discover,
     draw,
     mute,
+    get count() {
+      return gallery.size + '/' + slots.length
+    },
     get active() {
       return panel.open
     },

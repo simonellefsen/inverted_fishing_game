@@ -314,6 +314,12 @@ export class Game {
   replayEnding() {
     if (this.finished) this.set('ending')
   }
+  newGame() {
+    this.log = []
+    this.clock = 0
+    this.catch = { id: 0, length: 0, mass: 0 }
+    this.newMorning()
+  }
   newMorning() {
     this.dawn = this.log.length
     this.reset()
