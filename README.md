@@ -79,7 +79,7 @@ The game uses TypeScript, Three.js, Web Audio, and Vite. The characters, scenery
 - [The glass tank](src/tank.ts) shares models and a single WebGL context between the dock and the catch log.
 - [Ending records](src/endings.ts) keep each discovery separate from the live game. The [gallery](src/gallery.ts) creates its pictures from those records and plays back a copy of the round.
 - [Browser controls](src/main.ts) connect the main menu, input and HUD to the game. [Saves](src/save.ts) use the original catch, day and ending keys.
-- [Installation](src/install.ts) uses the [web app manifest](public/manifest.webmanifest). Vite versions the [offline cache](src/service-worker.js) from the built game and icons. Each launch tries the network first and falls back to the stored copy.
+- [Installation](src/install.ts) uses the [web app manifest](public/manifest.json). Vite versions the [offline cache](src/service-worker.js) from the built game and icons. Each launch tries the network first and falls back to the stored copy.
 - [Unit tests](tests/unit) exercise the rules, gallery persistence, automatic replays and sound cues without a graphics context.
 
 Run `npm test` for the game tests, `npm run check` for formatting, and `npm run build` for type checking and production packaging.
