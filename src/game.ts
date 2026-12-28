@@ -103,6 +103,8 @@ export const finale = {
   snap: 9.68,
   finish: 11.5,
   // Measured from the instant the line breaks.
+  defeat: 3.15,
+  battle: 3.9,
   surface: 2.26,
   safe: 5.76,
 } as const
@@ -172,18 +174,51 @@ export class Game {
     if (this.finalCatch) {
       this.catch = log.at(-1)!
       // A release from the end screen only affects the next replay.
-      if (escapedAt === 'rescue:' + log.length) this.crew = this.returningSwimmers()
+      if (escapedAt === 'rescue:' + log.length) this.crew = this.rescueParty()
+      if (escapedAt === 'restored:' + log.length && this.allFree) this.crew = this.freedCatches
       this.set(this.crew.length || String(escapedAt) === String(log.length) ? 'escaped' : 'ended')
     }
   }
   get savedEscape() {
     if (this.stage !== 'escaped') return null
-    return (this.crew.length ? 'rescue:' : '') + this.log.length
+    return (this.restoring ? 'restored:' : this.crew.length ? 'rescue:' : '') + this.log.length
   }
   get releasedToday() {
     return this.log.filter((c) => c.releasedOn === this.dawn)
   }
-  private returningSwimmers() {
+  // Older captives can help rescue the fish. Breaking the curse requires
+  // releasing every catch from this round, including repeat catches.
+  get freedCatches() {
+    return this.log
+      .slice(Math.max(this.dawn, this.log.length - finale.catchNumber))
+      .filter((c) => c.releasedOn === this.dawn)
+  }
+  get allFree() {
+    return this.freedCatches.length === finale.catchNumber
+  }
+  get lastChoice() {
+    return (
+      this.stage === 'caught' &&
+      this.finalCatch &&
+      this.catch.releasedOn === undefined &&
+      this.freedCatches.length === finale.catchNumber - 1
+    )
+  }
+  chooseLast(release: boolean) {
+    if (!this.lastChoice || this.paused) return
+    if (release) this.releaseSwimmer(this.log.length - 1)
+    this.set('ending')
+  }
+  get restoring() {
+    return this.crew.length === finale.catchNumber
+  }
+  get surfaceTime() {
+    return finale.surface + (this.restoring ? finale.battle : 0)
+  }
+  get safeTime() {
+    return finale.safe + (this.restoring ? finale.battle + 1.25 : 0)
+  }
+  private rescueParty() {
     const released = this.releasedToday
     return released.length >= rescueCrewSize ? released.slice(0, rescueCrewSize) : []
   }
@@ -237,13 +272,14 @@ export class Game {
   }
   get dread() {
     const n = this.catchesToday
-    if (!n) return 0
+    if (!n || (this.restoring && this.stage === 'escaped')) return 0
     // Keep changing even if the player immediately dismisses the catch card.
     const u = clamp((this.clock - this.lastLanding) / 1.8)
     return mix(nightfall(n - 1), nightfall(n), u * u * (3 - 2 * u))
   }
   get lastWords() {
     const n = this.catchesToday
+    if (this.lastChoice) return '“Let me go. Together we can stop it.”'
     if (n < 2) return swimmers[this.catch.id].quote
     return warnings[Math.min(n - 2, warnings.length - 1)]
   }
@@ -269,7 +305,7 @@ export class Game {
   }
   private set(stage: Stage) {
     if (stage === 'ending' || stage === 'ready') {
-      this.crew = stage === 'ending' ? this.returningSwimmers() : []
+      this.crew = stage === 'ready' ? [] : this.allFree ? this.freedCatches : this.rescueParty()
       this.attemptedCut = false
       this.cutAt = 0
     }
@@ -393,10 +429,10 @@ export class Game {
         if (this.elapsed >= rescueTime) this.lose('Rescued!')
         break
       case 'caught':
-        if (this.finalCatch && this.elapsed >= finale.warning) this.set('ending')
+        if (this.finalCatch && !this.lastChoice && this.elapsed >= finale.warning) this.set('ending')
         break
       case 'escape':
-        if (this.elapsed >= finale.safe) this.set('escaped')
+        if (this.elapsed >= this.safeTime) this.set('escaped')
         break
       case 'ending':
         if (this.crew.length && this.elapsed >= finale.rescueCut) this.breakLine()

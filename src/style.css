@@ -1077,3 +1077,55 @@ blockquote {
     transition: none !important;
   }
 }
+
+#lastChoice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+#lastChoice button {
+  min-height: 46px;
+  border-radius: 30px;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 0 12px;
+}
+#freeLast {
+  background: linear-gradient(#acfaeb, #56d6c7);
+  color: #102c40;
+  box-shadow: inset 0 -3px #259892;
+}
+#keepLast {
+  border: 2px solid #a47783;
+  color: #ffebdb;
+  background: #361d2b;
+}
+#game.restored #finale {
+  background: linear-gradient(#1251837a, transparent 36%, transparent 73%, #16446c94);
+}
+#game.restored #finale span {
+  color: #fff3ac;
+  text-shadow: 0 2px 3px #164969;
+}
+#game.restored #finale h2 {
+  color: #fff9de;
+  text-shadow:
+    0 0.045em #068291,
+    0 0.09em #104769,
+    0 0.12em 0.3em #236592;
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #game #result:has(#lastChoice:not([hidden])) {
+    top: 58%;
+    width: min(260px, 48vw);
+    padding: 12px;
+  }
+  #result:has(#lastChoice:not([hidden])) #details {
+    display: none;
+  }
+  #lastChoice {
+    margin-top: 10px;
+  }
+}

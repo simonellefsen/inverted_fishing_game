@@ -136,11 +136,17 @@ function showReleases() {
     heart.classList.toggle('filled', i < n)
     el('hearts').append(heart)
   }
-  el('releaseStatus').textContent = enough
-    ? game.finished && !game.crew.length
-      ? 'They’re waiting. Replay the ending.'
-      : n + ' released today. They remember.'
-    : n + ' of ' + rescueCrewSize + ' released today'
+  const status = el('releaseStatus')
+  if (game.allFree) {
+    status.textContent =
+      game.finished && !game.restoring ? 'All seven free! Replay the ending.' : 'All seven are free!'
+  } else if (enough) {
+    status.textContent =
+      (game.finished && !game.crew.length ? 'Replay for help' : 'Rescue ready') +
+      ' · ' +
+      game.freedCatches.length +
+      '/7 free this round'
+  } else status.textContent = n + ' of ' + rescueCrewSize + ' released today'
 }
 function showPage() {
   dock.tank.leaving.clear()
@@ -203,6 +209,11 @@ el('restart').onclick = () => {
   game.reset()
   close()
 }
+el('freeLast').onclick = () => {
+  game.chooseLast(true)
+  saveLog()
+}
+el('keepLast').onclick = () => game.chooseLast(false)
 el('replay').onclick = () => {
   sound.unlock()
   game.replayEnding()
@@ -237,7 +248,7 @@ window.addEventListener('pointerdown', (e) => {
     e.button !== 0 ||
     game.paused ||
     !e.isPrimary ||
-    (e.target as Element).closest('nav,dialog,#finale')
+    (e.target as Element).closest('nav,dialog,#finale,#lastChoice')
   )
     return
   e.preventDefault()
@@ -356,10 +367,18 @@ function ui(deep: boolean) {
           : deep
             ? 'The creature pulls you deeper.'
             : 'The creature hooks the angler and drags the fish beneath the surface.',
-    escape: game.crew.length
-      ? 'The swimmers cut the line and carry you to the surface.'
-      : 'You cut the line and swim for the surface.',
-    escaped: game.crew.length ? 'Rescued. They came back.' : 'Secret ending. You got away.',
+    escape: game.restoring
+      ? game.elapsed < finale.defeat
+        ? 'All seven swimmers cast a net around the creature.'
+        : 'The creature is defeated. Sunlight returns to the lake.'
+      : game.crew.length
+        ? 'The swimmers cut the line and carry you to the surface.'
+        : 'You cut the line and swim for the surface.',
+    escaped: game.restoring
+      ? 'Lake restored. The lake is free.'
+      : game.crew.length
+        ? 'Rescued. They came back.'
+        : 'Secret ending. You got away.',
     ended: 'The end. You were the bait.',
     lost: 'Try again',
   }
@@ -410,20 +429,27 @@ function ui(deep: boolean) {
     const u = (game.elapsed - game.cutStart) / (game.cutEnd - game.cutStart)
     glint.style.transform = 'translate(-50%, -50%) scale(' + (0.76 + 0.38 * Math.sin(Math.PI * u)) + ')'
   }
+  if (el('lastChoice').hidden === game.lastChoice) {
+    el('lastChoice').hidden = !game.lastChoice
+    if (game.lastChoice) el('quote').textContent = game.lastWords
+  }
   if (stage !== previousStage) {
     previousStage = stage
     world.classList.toggle('cinematic', stage === 'ending' || stage === 'escape' || game.finished)
     world.classList.toggle('free', stage === 'escape' || stage === 'escaped')
+    world.classList.toggle('restored', game.restoring && stage === 'escaped')
     el('action').hidden = game.finalCatch
     el('finale').hidden = !game.finished
     if (game.finished) {
-      const escaped = stage === 'escaped'
-      el('endingName').textContent = game.crew.length ? 'Rescued' : escaped ? 'Secret ending' : 'The end'
-      el('outcome').textContent = game.crew.length
-        ? 'They came back.'
-        : escaped
-          ? 'You got away.'
-          : 'You were the bait.'
+      const [title, outcome] = game.restoring
+        ? ['All seven united', 'The lake is free.']
+        : game.crew.length
+          ? ['Rescued', 'They came back.']
+          : stage === 'escaped'
+            ? ['Secret ending', 'You got away.']
+            : ['The end', 'You were the bait.']
+      el('endingName').textContent = title
+      el('outcome').textContent = outcome
       try {
         if (game.savedEscape) localStorage.setItem(escapeKey, game.savedEscape)
         else localStorage.removeItem(escapeKey)
@@ -443,6 +469,7 @@ function ui(deep: boolean) {
         person = swimmers[c.id]
       el('eyebrow').textContent = 'Catch #' + game.log.length + ' · ' + person.job
       el('who').textContent = person.name
+      el('freeLast').textContent = 'Release ' + person.name
       el('details').textContent = c.length + ' cm  ·  ' + c.mass + ' g'
       el('quote').textContent = game.lastWords
       if (!saveLog()) el('eyebrow').textContent += ' · Session only'
@@ -493,11 +520,11 @@ function draw(now: number) {
   const deep =
     ['sink', 'bite', 'reel', 'rescued'].includes(game.stage) ||
     (game.stage === 'ending' && game.elapsed >= finale.underwater) ||
-    (game.stage === 'escape' && game.elapsed < finale.surface)
+    (game.stage === 'escape' && game.elapsed < game.surfaceTime)
   const world = deep ? underwater : dock
   world.update(game, innerWidth / innerHeight)
   renderer.render(world.scene, world.camera)
   ui(deep)
-  sound.update(game, deep)
+  sound.update(game)
 }
 renderer.setAnimationLoop(draw)

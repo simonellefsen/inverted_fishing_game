@@ -251,7 +251,10 @@ export function depths(angler: Quarry) {
     const dip = game.stage === 'sink' ? smooth(elapsed / diveTime) : 1
     const bite = game.stage === 'bite'
     const fear = reeling ? 0.86 + progress * 0.14 : bite ? 0.86 : dip * 0.86
-    const level = mix(game.dread, 0.45, fade(age, 0.44, finale.surface))
+    const together = game.restoring
+    const level = together
+      ? mix(game.dread, 0, fade(age, finale.defeat - 0.18, finale.battle + 0.58))
+      : mix(game.dread, 0.45, fade(age, 0.44, finale.surface))
     const night = fade(level, 0, 6)
     const close = fade(level, 1, 7) * 0.78
     const monster = haunt(
@@ -267,7 +270,7 @@ export function depths(angler: Quarry) {
     back.color.set('#48eafa').lerp(rim, night)
     bits.material.color.set('#83d5cc').lerp(silt, night)
     shadow.color.set('#022134').lerp(nightShadow, night)
-    bubble.emissive.set(ending ? '#ff8768' : '#000000')
+    bubble.emissive.set(ending && night > 0.4 ? '#ff8768' : '#000000')
     bubble.color.set('#80eed6').lerp(rim, night)
     camera.aspect = aspect
     const narrow = Math.min(1, aspect / 0.99)
@@ -293,9 +296,11 @@ export function depths(angler: Quarry) {
       const drag = fade(elapsed, finale.underwater + 0.69, finale.lunge + 0.15) * (assisted ? 0.55 : 1)
       const rush = fade(elapsed, finale.lunge, finale.snap)
       const recoil = fade(age, 0, 0.43)
-      const flee = fade(age, 0.44, finale.surface)
+      const formation = together ? fade(age, 0.12, 1.58) : 0
+      const defeat = together ? fade(age, 2.1, finale.defeat) : 0
+      const flee = fade(age, together ? finale.battle : 0.44, game.surfaceTime)
       const miss = fade(age, 0.57, 1.04) * (1 - fade(age, 1.06, 1.86))
-      const clampDown = fade(elapsed, finale.snap - 0.16, finale.snap) + 0.8 * miss
+      const clampDown = fade(elapsed, finale.snap - 0.16, finale.snap) + 0.8 * (together ? defeat : miss)
       const open = fade(elapsed, finale.underwater + 1.6, finale.lunge) + 0.67 * recoil
       const scale = root.scale.x
       // The teeth start on either side of the line, then close around it.
@@ -327,8 +332,16 @@ export function depths(angler: Quarry) {
         fish.rotation.z += 0.57 * recoil + 0.87 * flee + 0.11 * sin(t * 16) * flee
         fish.rotation.y -= 0.31 * recoil
         fish.scale.multiplyScalar(1 + 0.25 * flee)
-        root.position.z += miss * 1.85 - 4.8 * flee
-        root.position.y -= 3.9 * flee
+        if (together) {
+          // A clear view of all seven swimmers as they draw the net tight.
+          fish.position.lerp(v(0.08, 2.15 + 0.065 * sin(t * 4) + 4.8 * flee, -0.75), formation)
+          fish.rotation.z *= 1 - 0.8 * formation
+          root.position.lerp(v(0.13 * sin(t * 27) * (1 - defeat), -0.18, -3.6), formation)
+          root.scale.lerp(v(0.38, 0.38, 0.38), formation).multiplyScalar(1 - defeat)
+        } else {
+          root.position.z += miss * 1.85 - 4.8 * flee
+          root.position.y -= 3.9 * flee
+        }
         camera.position.y += 1.92 * flee
       }
       angler.update(t, 0, 0, false, level, 1, 1)
@@ -347,6 +360,10 @@ export function depths(angler: Quarry) {
       }
       camera.position.y -= 1.09 * scale * drag * (1 - rush)
       camera.position.z -= 0.74 * drag * (1 - rush)
+      if (together) {
+        camera.position.lerp(v(0, 0.13 + 1.92 * flee, Math.max(7.85, 9.85 / aspect - 1.42)), formation)
+        fog.density *= Math.min(1, 7 / camera.position.z)
+      }
       lamp.position.copy(angler.mouth()).add(v(0.26, 0.13, 0.53))
       lamp.intensity = 0.56 * (1 - flee)
       bits.position.set(0, 0.31 * sin(t), -0.21)

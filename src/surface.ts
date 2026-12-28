@@ -186,7 +186,8 @@ export function surface(renderer: T.WebGLRenderer) {
     const ending = stage === 'ending'
     const ended = stage === 'ended'
     const free = stage === 'escape' || stage === 'escaped'
-    const aboveWater = (stage === 'escaped' ? finale.safe : elapsed) - finale.surface
+    const together = free && game.restoring
+    const aboveWater = (stage === 'escaped' ? game.safeTime : elapsed) - game.surfaceTime
     const sequence = ending ? elapsed : -1
     const deposit = stage === 'caught' && !game.finalCatch ? fade(elapsed, 0.57, 1.65) : 0
     const catches = game.tank()
@@ -202,7 +203,7 @@ export function surface(renderer: T.WebGLRenderer) {
     camera.fov = (Math.atan(Math.max(0.393, 0.587 / aspect)) * 360) / PI
     camera.position.set(-0.79 * portrait - 0.51 * lift * (1 - portrait), 3, 6.9 - 0.38 * lift)
     camera.rotation.x = -0.135 - 0.165 * clamp((1.46 - aspect) / 0.97) + 0.021 * lift
-    const level = free ? mix(3.46, 1.17, fade(aboveWater, 0, 3.47)) : game.dread
+    const level = free ? mix(3.46, together ? 0 : 1.17, fade(aboveWater, 0, 3.47)) : game.dread
     const night = fade(level, 1, 5)
     pads.position.y = -0.44 * fade(level, 3, 5)
     pads.visible = level < 5
@@ -232,14 +233,23 @@ export function surface(renderer: T.WebGLRenderer) {
       camera.position.z += 0.4 * settle
       fish.fish.position.y += 0.08 * settle
       panic *= 1 - settle
+      if (together) {
+        const daylight = fade(aboveWater, 0.2, 3.8)
+        fish.fish.position.z -= 2.93 * daylight
+        fish.fish.position.y += 0.13 * daylight
+        camera.position.x -= 0.56 * daylight
+        camera.position.y += 0.94 * daylight
+        camera.position.z -= 0.36 * daylight
+        camera.rotation.x -= 0.048 * daylight
+      }
     }
     wakes.forEach((wake, i) => {
       const { x, y, z } = fish.friends.people[i].root.position
-      wake(t + i, x, z, rescued ? 0.52 * fade(y, -0.32, -0.13) : 0)
+      wake(t + i, x, z, rescued && i < game.crew.length ? 0.52 * fade(y, -0.32, -0.13) : 0)
     })
     if (free) impact(finale.splash + (aboveWater < 0.92 ? aboveWater : aboveWater - 1.24), 0.31, -1.6)
     else impact(sequence)
-    lostHat.visible = ended || free
+    lostHat.visible = ended || (free && !together)
     fish.rig.visible = !ended
     if (free) {
       lostHat.position.set(2.14 + 0.06 * cos(t * 1.73), 0.038 + 0.036 * sin(t * 2.7), -1.48)
@@ -313,14 +323,15 @@ export function surface(renderer: T.WebGLRenderer) {
     waving.root.rotation.y = -0.72 + sin(t * 2) * 0.24
     waving.root.rotation.z = sin(t * 3.1) * 0.18
     waving.pose(0, t * 0.73, 0.7, false, first)
-    if (free) waves(t, lostHat.position.x, lostHat.position.z, 1.25)
+    if (together) waves(t, 0.31, fish.fish.position.z, 1.35)
+    else if (free) waves(t, lostHat.position.x, lostHat.position.z, 1.25)
     else waves(t, wx, wz, 1.19 * (1 - second), level)
     const fx = 0.44 + 0.44 * cos(t * 0.64)
     far.root.position.set(fx, -0.214 + sin(t * 2) * 0.04 - first * 0.38, -8.25)
     far.root.rotation.y = 0.35
     far.pose(1, t * 0.64, 0.7, false, fade(level, 0, 1))
     distant(t, fx, -8.25, free ? 0 : 1.1 * (1 - first), level)
-    if (free) splash(t, 0.31, -1.6, 1.75 + 0.75 * (1 - fade(aboveWater, 1.18, 2.6)))
+    if (free) splash(t, 0.31, fish.fish.position.z, 1.75 + 0.75 * (1 - fade(aboveWater, 1.18, 2.6)))
     else if (ended) splash(t, lostHat.position.x, lostHat.position.z, 1.68, level)
     else if (ending)
       splash(t, 0.34, -3.97, 3.8 * fade(sequence, finale.splash - 0.18, finale.splash + 0.34), level)

@@ -18,11 +18,11 @@ You’re a fish with a bucket hat, a sunny spot on the dock, and a very sharp ho
 
 On the first catch and every other catch that day, a second swimmer reaches for the hooked swimmer’s hand. If the line goes slack, the rescue meter starts filling. Reel to interrupt the rescue or let the pair swim away. Rescues don’t count as catches.
 
-Tap the **glass tank** on the dock or the tank icon to see the last seven catches. Use the arrows to browse older catches. Choose **Release** beside a name to let that swimmer go. Their entry stays in your log and still counts toward the seventh catch. Each release fills a heart, up to three per in-game day. Swimmers from older pages count too.
+Tap the **glass tank** on the dock or the tank icon to see the last seven catches. Use the arrows to browse older catches. Choose **Release** beside a name to let that swimmer go. Their entry stays in your log and still counts toward the seventh catch. Each release fills a heart, up to three per in-game day. Swimmers from older pages count toward the three hearts. After that, the tank shows how many of the current round’s seven catches are free.
 
 Starting a new morning resets the hearts and the lake. The catch log and each swimmer’s release status stay in this browser when local storage is available.
 
-Use the buttons at the top right to inspect the tank, toggle sound or pause for instructions. The keyboard shortcuts are **L**, **M** and **Esc**. Sound starts with a player gesture.
+Use the buttons at the top right to inspect the tank, toggle sound or pause for instructions. The keyboard shortcuts are **L**, **M** and **Esc**. Sound starts with a player gesture. Sound effects play once at specific events. Waiting at the dock or underwater is quiet.
 
 Each catch changes the lake. The sun sets over the first six catches. Land a seventh in the same day to see the ending. Repeat catches count, and missed bites and broken lines don’t.
 
@@ -64,7 +64,9 @@ To check the full loop in a browser, try a short cast and a perfect cast. Miss a
 <details>
 <summary>Testing the alternate endings (spoilers)</summary>
 
-**Rescue.** Release at least three catches since the last morning. After the seventh catch, watch the released swimmers cut the line and help the fish surface. No input is required. Check for **They came back.** and reload to verify the rescue was saved. You can also release swimmers on a completed save, then choose **Replay ending**.
+**Restored lake.** Free all seven catches from the same in-game day, including any repeats. Free the first six and the seventh catch waits for your choice. Choose **Release** to see all seven cast a net around the creature. Check for **The lake is free.**, the sunny lake, and an empty tank. If you have already reached an ending, free the remaining swimmers from the latest seven catches, then choose **Replay ending**.
+
+**Rescue.** Release at least three swimmers since the last morning and keep at least one of the current round's catches. After the seventh catch, watch the released swimmers cut the line and help the fish surface. No input is required. Check for **They came back.** and reload to verify the rescue was saved. You can also release swimmers on a completed save, then choose **Replay ending**.
 
 **Solo escape.** Release fewer than three swimmers. After the seventh catch, wait until the line glints underwater. Use **Tap to cut** on touchscreens, click, or press **Space**, **Enter**, or **C** once. The hook should fall away and the fish should surface. Reload to check the escape is saved. Replay and press early underwater, then again during the glint. Only the first underwater press counts, so the original ending should play. Neither replay should add a catch.
 
