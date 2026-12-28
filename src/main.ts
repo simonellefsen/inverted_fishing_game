@@ -12,9 +12,14 @@ const cast = el('cast') as HTMLButtonElement
 const sound = new Sound()
 const storageKey = 'fishing-inversion.log.v1'
 const dawnKey = 'fishing-inversion.dawn.v1'
+const escapeKey = 'fishing-inversion.escape.v1'
 function load() {
   try {
-    return new Game(readLog(localStorage.getItem(storageKey)), Number(localStorage.getItem(dawnKey)))
+    return new Game(
+      readLog(localStorage.getItem(storageKey)),
+      Number(localStorage.getItem(dawnKey)),
+      Number(localStorage.getItem(escapeKey)),
+    )
   } catch {
     return new Game()
   }
@@ -91,6 +96,7 @@ el('morning').onclick = el('again').onclick = () => {
   game.newMorning()
   try {
     localStorage.setItem(dawnKey, String(game.log.length))
+    localStorage.removeItem(escapeKey)
   } catch {
     /* This session still returns to daylight. */
   }
@@ -141,7 +147,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyL') open(true)
   if (e.code === 'KeyM') mute()
-  if (e.code === 'Space' || e.code === 'Enter') {
+  if (e.code === 'Space' || e.code === 'Enter' || (e.code === 'KeyC' && game.stage === 'ending')) {
     if (e.target instanceof HTMLButtonElement && e.target !== cast && e.target.matches(':focus-visible'))
       return
     e.preventDefault()
@@ -154,7 +160,11 @@ window.addEventListener('keyup', (e) => {
 })
 function blur() {
   game.interrupt()
-  if (!['ready', 'lost', 'ended'].includes(game.stage) && (game.stage !== 'caught' || game.finalCatch))
+  if (
+    !game.finished &&
+    !['ready', 'lost'].includes(game.stage) &&
+    (game.stage !== 'caught' || game.finalCatch)
+  )
     open()
 }
 window.addEventListener('blur', blur)
@@ -178,7 +188,13 @@ function ui(deep: boolean) {
     reel: warning ? (held ? 'Release!' : 'Ease off…') : held ? 'Reeling…' : 'Hold to reel',
     land: 'Reeling in…',
     caught: game.finalCatch ? game.lastWords : 'Cast again',
-    ending: 'The creature hooks the angler and drags the fish beneath the surface.',
+    ending: game.canCut
+      ? 'Cut the line!'
+      : deep
+        ? 'The creature pulls you deeper.'
+        : 'The creature hooks the angler and drags the fish beneath the surface.',
+    escape: 'You cut the line and swim for the surface.',
+    escaped: 'Secret ending. You got away.',
     ended: 'The end. You were the bait.',
     lost: 'Try again',
   }
@@ -202,11 +218,32 @@ function ui(deep: boolean) {
   cast.classList.toggle('pressed', held)
   world.classList.toggle('blackout', stage === 'ending' && game.elapsed >= finale.snap)
   world.classList.toggle('deep', deep)
+  const glint = el('glint')
+  glint.toggleAttribute('hidden', !game.canCut)
+  if (game.canCut) {
+    const p = dock.fish.cutPoint.clone().project(underwater.camera)
+    glint.style.left = 50 * (1 + p.x) + '%'
+    glint.style.top = 50 * (1 - p.y) + '%'
+    const u = (game.elapsed - finale.cutStart) / (finale.cutEnd - finale.cutStart)
+    glint.style.transform = 'translate(-50%, -50%) scale(' + (0.76 + 0.38 * Math.sin(Math.PI * u)) + ')'
+  }
   if (stage !== previousStage) {
     previousStage = stage
-    world.classList.toggle('cinematic', stage === 'ending' || stage === 'ended')
+    world.classList.toggle('cinematic', stage === 'ending' || stage === 'escape' || game.finished)
+    world.classList.toggle('free', stage === 'escape' || stage === 'escaped')
     el('action').hidden = game.finalCatch
-    el('finale').hidden = stage !== 'ended'
+    el('finale').hidden = !game.finished
+    if (game.finished) {
+      const escaped = stage === 'escaped'
+      el('endingName').textContent = escaped ? 'Secret ending' : 'The end'
+      el('outcome').textContent = escaped ? 'You got away.' : 'You were the bait.'
+      try {
+        if (escaped) localStorage.setItem(escapeKey, String(game.log.length))
+        else localStorage.removeItem(escapeKey)
+      } catch {
+        // Both endings can still be replayed without local storage.
+      }
+    }
     el('game').classList.toggle('reel', reel)
     el('game').classList.toggle('bite', bite)
     el('mouse').style.display = isTouch || !['ready', 'reel', 'bite'].includes(stage) ? 'none' : ''
@@ -260,7 +297,8 @@ function draw(now: number) {
   game.tick(dt)
   const deep =
     ['sink', 'bite', 'reel'].includes(game.stage) ||
-    (game.stage === 'ending' && game.elapsed >= finale.underwater)
+    (game.stage === 'ending' && game.elapsed >= finale.underwater) ||
+    (game.stage === 'escape' && game.elapsed < finale.surface)
   const world = deep ? underwater : dock
   world.update(game, innerWidth / innerHeight)
   renderer.render(world.scene, world.camera)

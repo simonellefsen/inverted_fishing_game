@@ -183,6 +183,86 @@ test('only landing the seventh catch starts the ending and cast input cannot ski
   assert.equal(g.log.length, 7)
 })
 
+function replay() {
+  const g = new Game(Array(7).fill({ id: 0, length: 22, mass: 210 }))
+  g.replayEnding()
+  return g
+}
+test('first underwater press must hit the glint, including its first frame but not its end', () => {
+  for (const [at, win] of [
+    [finale.underwater, false],
+    [finale.cutStart - 0.001, false],
+    [finale.cutStart, true],
+    [finale.cutEnd - 0.001, true],
+    [finale.cutEnd, false],
+    [finale.lunge, false],
+  ] as const) {
+    const g = replay()
+    g.tick(at)
+    assert.equal(g.canCut, win)
+    g.press()
+    assert.equal(g.stage, win ? 'escape' : 'ending')
+    assert.equal(g.canCut, false)
+    if (at < finale.cutStart) {
+      g.tick(finale.cutStart - at + 0.01)
+      g.press()
+      assert.equal(g.stage, 'ending')
+    }
+    g.tick(finale.finish)
+    assert.equal(g.stage, win ? 'escaped' : 'ended')
+    assert.equal(g.finished, true)
+    assert.equal(g.log.length, 7)
+  }
+})
+test('the first play and each replay offer a fresh chance, with pausable timing', () => {
+  const g = new Game(Array(6).fill({ id: 1, length: 23, mass: 202 }))
+  reelIn(bite(0.75, g))
+  g.tick(landingTime)
+  g.tick(finale.warning)
+  g.tick(finale.hook)
+  g.press()
+  g.tick(7 - finale.hook)
+  g.paused = true
+  g.tick(5)
+  g.press()
+  assert.equal(g.stage, 'ending')
+  g.paused = false
+  g.press()
+  assert.equal(g.stage, 'escape')
+  assert.equal(g.cutAt, 7)
+  g.paused = true
+  g.tick(finale.safe)
+  assert.equal(g.elapsed, 0)
+  g.paused = false
+  g.press()
+  g.tick(finale.safe)
+  assert.equal(g.stage, 'escaped')
+  g.press()
+  assert.equal(g.stage, 'escaped')
+  g.replayEnding()
+  assert.equal(g.cutAt, 0)
+  g.tick(finale.finish)
+  assert.equal(g.stage, 'ended')
+  g.replayEnding()
+  g.tick(7)
+  g.press()
+  assert.equal(g.stage, 'escape')
+  g.tick(finale.safe)
+  assert.equal(g.stage, 'escaped')
+  assert.equal(g.log.length, 7)
+})
+test('escape belongs to the completed day and never changes the lifetime catch log', () => {
+  const log = replay().log
+  const won = new Game(log, 0, log.length)
+  assert.equal(won.stage, 'escaped')
+  assert.equal(new Game(log, 0, log.length - 1).stage, 'ended')
+  assert.equal(new Game(log, log.length, log.length).stage, 'ready')
+  won.newMorning()
+  assert.equal(won.finished, false)
+  assert.equal(won.catchesToday, 0)
+  assert.equal(won.log.length, 7)
+  assert.equal(won.stage, 'ready')
+})
 test('old and completed saves can replay the ending or fish another day without losing catches', () => {
   const entry = { id: 2, length: 25, mass: 258 }
   for (const n of [7, 12]) {

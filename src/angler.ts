@@ -341,7 +341,7 @@ export function angler(scene: T.Scene) {
       const a = torso.localToWorld(v(-0.035, -0.44, 0.785 * s))
       const b = pivot.localToWorld(v(s > 0 ? -0.237 : 0.312, 0, s * 0.035))
       if (drop > 0) {
-        const flail = time * 12 + s * 1.65
+        const flail = time * (panic < 0.9 ? 2.9 : 12) + s * 1.65
         b.lerp(
           torso.localToWorld(v(-0.32 + 0.46 * sin(flail), -0.24 + 0.69 * sin(flail + 1.6), 1.42 * s)),
           Math.min(1, drop * 4),

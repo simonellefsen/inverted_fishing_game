@@ -75,6 +75,8 @@ export type Stage =
   | 'lost'
   | 'ending'
   | 'ended'
+  | 'escape'
+  | 'escaped'
 export type Loss = 'Too soon!' | 'Got away!' | 'Line snapped!'
 export const flightTime = 0.88,
   diveTime = 3.45,
@@ -89,9 +91,14 @@ export const finale = {
   pull: 3.65,
   splash: 4.93,
   underwater: 5.38,
+  cutStart: 6.62,
+  cutEnd: 7.34,
   lunge: 9.18,
   snap: 9.68,
   finish: 11.5,
+  // Measured from the instant the player cuts the line.
+  surface: 2.26,
+  safe: 5.76,
 } as const
 
 export function readLog(input: string | null): Catch[] {
@@ -141,13 +148,26 @@ export class Game {
   log: Catch[]
   private dawn: number
   private lastLanding = -Infinity
-  constructor(log: Catch[] = [], dawn = 0) {
+  private attemptedCut = false
+  cutAt = 0
+  constructor(log: Catch[] = [], dawn = 0, escapedAt = 0) {
     this.log = log
     this.dawn = Number.isSafeInteger(dawn) && dawn >= 0 && dawn <= log.length ? dawn : 0
     if (this.finalCatch) {
       this.catch = log.at(-1)!
-      this.set('ended')
+      this.set(escapedAt === log.length ? 'escaped' : 'ended')
     }
+  }
+  get finished() {
+    return this.stage === 'ended' || this.stage === 'escaped'
+  }
+  get canCut() {
+    return (
+      this.stage === 'ending' &&
+      !this.attemptedCut &&
+      this.elapsed >= finale.cutStart &&
+      this.elapsed < finale.cutEnd
+    )
   }
   get finalCatch() {
     return this.catchesToday >= finale.catchNumber
@@ -168,7 +188,7 @@ export class Game {
     return warnings[Math.min(n - 2, warnings.length - 1)]
   }
   replayEnding() {
-    if (this.stage === 'ended') this.set('ending')
+    if (this.finished) this.set('ending')
   }
   newMorning() {
     this.dawn = this.log.length
@@ -188,6 +208,10 @@ export class Game {
     return this.stage === 'reel' && this.elapsed % 2.25 > 1.46
   }
   private set(stage: Stage) {
+    if (stage === 'ending' || stage === 'ready') {
+      this.attemptedCut = false
+      this.cutAt = 0
+    }
     this.stage = stage
     this.elapsed = 0
     this.held = false
@@ -204,6 +228,17 @@ export class Game {
   press() {
     if (this.paused || this.held) return
     switch (this.stage) {
+      case 'ending':
+        // Take only the first press under water. Holding the reel or
+        // repeatedly tapping through the scene cannot guarantee an escape.
+        if (this.elapsed >= finale.underwater && !this.attemptedCut) {
+          if (this.canCut) {
+            this.cutAt = this.elapsed
+            this.set('escape')
+          }
+          this.attemptedCut = true
+        }
+        break
       case 'ready':
         this.set('power')
         this.held = true
@@ -281,6 +316,9 @@ export class Game {
         break
       case 'caught':
         if (this.finalCatch && this.elapsed >= finale.warning) this.set('ending')
+        break
+      case 'escape':
+        if (this.elapsed >= finale.safe) this.set('escaped')
         break
       case 'ending':
         if (this.elapsed >= finale.finish) this.set('ended')

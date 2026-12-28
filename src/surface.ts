@@ -4,7 +4,7 @@ import { hauntLake } from './haunting'
 import { landscape, dock } from './scenery'
 import { lake } from './lake'
 import { hat } from './angler'
-import { pullFromDock, quarry, spray } from './finale'
+import { pullFromDock, quarry, spray, resurface } from './finale'
 import { lure, swimmer } from './swimmer'
 import { Game, flightTime, landingTime, finale } from './game'
 import {
@@ -182,8 +182,10 @@ export function surface(renderer: T.WebGLRenderer) {
     const { stage } = game
     const ending = stage === 'ending'
     const ended = stage === 'ended'
+    const free = stage === 'escape' || stage === 'escaped'
+    const aboveWater = (stage === 'escaped' ? finale.safe : elapsed) - finale.surface
     const sequence = ending ? elapsed : -1
-    const drop = fade(sequence, finale.cast, finale.hook + 0.12)
+    const drop = free ? 1 : fade(sequence, finale.cast, finale.hook + 0.12)
     const win = stage === 'land' || stage === 'caught' || ending
     const flight = stage === 'flight'
     const lift = stage === 'land' ? smooth(elapsed / landingTime) : Number(win)
@@ -192,7 +194,7 @@ export function surface(renderer: T.WebGLRenderer) {
     camera.fov = (Math.atan(Math.max(0.393, 0.587 / aspect)) * 360) / PI
     camera.position.set(-0.79 * portrait - 0.51 * lift * (1 - portrait), 3, 6.9 - 0.38 * lift)
     camera.rotation.x = -0.135 - 0.165 * clamp((1.46 - aspect) / 0.97) + 0.021 * lift
-    const level = game.dread
+    const level = free ? mix(3.46, 1.17, fade(aboveWater, 0, 3.47)) : game.dread
     const night = fade(level, 1, 5)
     pads.position.y = -0.44 * fade(level, 3, 5)
     pads.visible = level < 5
@@ -208,12 +210,21 @@ export function surface(renderer: T.WebGLRenderer) {
     fire.intensity = night * (1.68 + 0.21 * sin(t * 3.1) + 0.14 * sin(t * 7))
     sun.position.y = 8 - night * 5
     view(t, level)
-    const beast = haunt(t, level, ended)
+    const beast = haunt(t, level, ended || free)
     fish.attach(scene)
-    const panic = ending ? pullFromDock(elapsed, fish, beast, camera) : 0
-    impact(sequence)
-    lostHat.visible = ended
+    const panic = ending
+      ? pullFromDock(elapsed, fish, beast, camera)
+      : free
+        ? resurface(aboveWater, t, fish, camera)
+        : 0
+    if (free) impact(finale.splash + (aboveWater < 0.92 ? aboveWater : aboveWater - 1.24), 0.31, -1.6)
+    else impact(sequence)
+    lostHat.visible = ended || free
     fish.rig.visible = !ended
+    if (free) {
+      lostHat.position.set(2.14 + 0.06 * cos(t * 1.73), 0.038 + 0.036 * sin(t * 2.7), -1.48)
+      lostHat.rotation.set(0.081, -0.28 + 0.21 * sin(t), 0.17 * sin(t * 1.8))
+    }
     if (ended) {
       // The water is still again. Leave only the hat and the watching eyes.
       camera.position.set(0.82, 1.14, 2.1)
@@ -273,19 +284,21 @@ export function surface(renderer: T.WebGLRenderer) {
     const wz = -3.43 + cos(t * 0.73) * 0.42
     const first = fade(level, 1, 2),
       second = fade(level, 2.4, 3.45)
-    waving.root.visible = second < 1
-    far.root.visible = first < 1
+    waving.root.visible = !free && second < 1
+    far.root.visible = !free && first < 1
     waving.root.position.set(wx, -0.247 + sin(t * 3) * 0.06 - second * 0.54, wz)
     waving.root.rotation.y = -0.72 + sin(t * 2) * 0.24
     waving.root.rotation.z = sin(t * 3.1) * 0.18
     waving.pose(0, t * 0.73, 0.7, false, first)
-    waves(t, wx, wz, 1.19 * (1 - second), level)
+    if (free) waves(t, lostHat.position.x, lostHat.position.z, 1.25)
+    else waves(t, wx, wz, 1.19 * (1 - second), level)
     const fx = 0.44 + 0.44 * cos(t * 0.64)
     far.root.position.set(fx, -0.214 + sin(t * 2) * 0.04 - first * 0.38, -8.25)
     far.root.rotation.y = 0.35
     far.pose(1, t * 0.64, 0.7, false, fade(level, 0, 1))
-    distant(t, fx, -8.25, 1.1 * (1 - first), level)
-    if (ended) splash(t, lostHat.position.x, lostHat.position.z, 1.68, level)
+    distant(t, fx, -8.25, free ? 0 : 1.1 * (1 - first), level)
+    if (free) splash(t, 0.31, -1.6, 1.75 + 0.75 * (1 - fade(aboveWater, 1.18, 2.6)))
+    else if (ended) splash(t, lostHat.position.x, lostHat.position.z, 1.68, level)
     else if (ending)
       splash(t, 0.34, -3.97, 3.8 * fade(sequence, finale.splash - 0.18, finale.splash + 0.34), level)
     else splash(t, target.x, target.z, flight || stage === 'power' ? 1.42 : 0)

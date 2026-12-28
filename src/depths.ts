@@ -234,15 +234,18 @@ export function depths(angler: Quarry) {
     return { ...other, eyes }
   })
   function update(game: Game, aspect: number) {
+    const escaping = game.stage === 'escape'
+    const age = escaping ? game.elapsed : 0
+    // Keep the original pose at the cut. The fish and jaws then move independently.
     const t = game.clock,
-      elapsed = game.elapsed
-    const ending = game.stage === 'ending'
+      elapsed = escaping ? game.cutAt : game.elapsed
+    const ending = game.stage === 'ending' || escaping
     const reeling = game.stage === 'reel'
     const progress = reeling ? game.progress : 0
     const dip = game.stage === 'sink' ? smooth(elapsed / diveTime) : 1
     const bite = game.stage === 'bite'
     const fear = reeling ? 0.86 + progress * 0.14 : bite ? 0.86 : dip * 0.86
-    const level = game.dread
+    const level = mix(game.dread, 0.45, fade(age, 0.44, finale.surface))
     const night = fade(level, 0, 6)
     const close = fade(level, 1, 7) * 0.78
     const monster = haunt(
@@ -276,8 +279,11 @@ export function depths(angler: Quarry) {
       const entry = fade(elapsed, finale.underwater - 0.24, finale.underwater + 0.86)
       const drag = fade(elapsed, finale.underwater + 0.69, finale.lunge + 0.15)
       const rush = fade(elapsed, finale.lunge, finale.snap)
-      const clampDown = fade(elapsed, finale.snap - 0.16, finale.snap)
-      const open = fade(elapsed, finale.underwater + 1.6, finale.lunge)
+      const recoil = fade(age, 0, 0.43)
+      const flee = fade(age, 0.44, finale.surface)
+      const miss = fade(age, 0.57, 1.04) * (1 - fade(age, 1.06, 1.86))
+      const clampDown = fade(elapsed, finale.snap - 0.16, finale.snap) + 0.8 * miss
+      const open = fade(elapsed, finale.underwater + 1.6, finale.lunge) + 0.67 * recoil
       const scale = root.scale.x
       // The teeth start on either side of the line, then close around it.
       gape.scale.y = 1
@@ -301,19 +307,32 @@ export function depths(angler: Quarry) {
         -0.66 + 0.23 * sin(t * 6),
         -0.84 + 0.6 * entry + 0.19 * sin(t * 12) - 0.58 * drag,
       )
+      if (escaping) {
+        fish.position.x -= 0.5 * narrow * recoil * (1 - flee)
+        fish.position.z += flee * 1.35
+        fish.position.y += 0.31 * recoil + 1.92 * flee + 3.46 * flee ** 6
+        fish.rotation.z += 0.57 * recoil + 0.87 * flee + 0.11 * sin(t * 16) * flee
+        fish.rotation.y -= 0.31 * recoil
+        fish.scale.multiplyScalar(1 + 0.25 * flee)
+        root.position.z += miss * 1.85 - 4.8 * flee
+        root.position.y -= 3.9 * flee
+        camera.position.y += 1.92 * flee
+      }
       angler.update(t, 0, 0, false, level, 1, 1)
       angler.rig.visible = rush < 0.54
       root.position.z = mix(root.position.z, camera.position.z - 1.42 * scale, rush)
       root.position.y += 1.55 * scale * rush
-      angler.snare(elapsed, gape.localToWorld(v(1.35 * (1 - drag), -1.47, 0)))
+      const anchor = gape.localToWorld(v(1.35 * (1 - drag), -1.47, 0))
+      if (escaping) angler.sever(age, anchor)
+      else angler.snare(elapsed, anchor, game.canCut)
       camera.position.y -= 1.09 * scale * drag * (1 - rush)
       camera.position.z -= 0.74 * drag * (1 - rush)
       lamp.position.copy(angler.mouth()).add(v(0.26, 0.13, 0.53))
-      lamp.intensity = 0.56
+      lamp.intensity = 0.56 * (1 - flee)
       bits.position.set(0, 0.31 * sin(t), -0.21)
       bubbles.forEach(({ b, x, speed }, i) => {
         const plume = i < 18
-        const rise = ((elapsed - finale.underwater) * speed * 1.6 + i * 0.54) % 4
+        const rise = ((elapsed + age - finale.underwater) * speed * 1.6 + i * 0.54) % 4
         b.position.set(
           plume ? fish.position.x + x + 0.32 * sin(i + t * 2) : x,
           rise + (plume ? fish.position.y : -2),

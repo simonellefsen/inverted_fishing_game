@@ -36,7 +36,24 @@ export function quarry(scene: T.Scene) {
   ring(hook, silver, 0.458, 0.355, 0, 0.069, 0.02)
   ball(hook, flat('#ff2616'), 0.458, 0.154, 0, 0.121, 0.148, 0.12)
   ball(hook, point, 0.432, 0.19, 0.102, 0.028, 0.041, 0.02)
-  const thread = rod(trap, flat('#ffae78'), [0, 0, 0], [0, 1, 0], 0.015)
+  const cord = flat('#ffae78')
+  const thread = rod(trap, cord, [0, 0, 0], [0, 1, 0], 0.015)
+  const loose = rod(trap, cord, [0, 0, 0], [0, 1, 0], 0.015)
+  const cutPoint = v(),
+    hookStart = v()
+  let hookAngle = 0
+  const burst = group(trap)
+  const cyan = flat('#78fffa')
+  for (let i = 0; i < 14; i++) {
+    const ray = group(burst)
+    ray.rotation.z = (i * tau) / 14
+    ball(ray, i % 2 ? point : cyan, 0, 0.27 + (i % 3) * 0.051, 0, 0.013, 0.112, 0.019)
+  }
+  function stretch(part: T.Mesh, a: T.Vector3, b: T.Vector3) {
+    part.position.copy(a).lerp(b, 0.5)
+    part.scale.y = a.distanceTo(b)
+    part.quaternion.setFromUnitVectors(v(0, 1, 0), b.clone().sub(a).normalize())
+  }
   function attach(world: T.Scene, size = 1) {
     if (rig.parent !== world) world.add(rig)
     rig.visible = true
@@ -46,7 +63,7 @@ export function quarry(scene: T.Scene) {
     fish.rotation.set(0, -0.336, 0)
     cap.visible = true
   }
-  function snare(time: number, anchor: T.Vector3) {
+  function snare(time: number, anchor: T.Vector3, glint = false) {
     trap.visible = time >= cue.cast
     if (!trap.visible) return
     const u = clamp((time - cue.cast) / (cue.hook - cue.cast))
@@ -58,11 +75,36 @@ export function quarry(scene: T.Scene) {
       1.4 * arc - 0.65 * fade(time, cue.hook, cue.pull) - 0.56 * fade(time, cue.pull, cue.splash)
     hook.scale.setScalar(fish.scale.x * (1 + 0.9 * arc))
     const eye = hook.localToWorld(v(0.458, 0.355, 0))
-    thread.position.copy(eye).lerp(anchor, 0.5)
-    thread.scale.y = eye.distanceTo(anchor)
-    thread.quaternion.setFromUnitVectors(v(0, 1, 0), anchor.clone().sub(eye).normalize())
+    loose.visible = burst.visible = false
+    hook.visible = thread.visible = true
+    cord.color.set(glint ? '#9bffff' : '#ffae78')
+    stretch(thread, eye, anchor)
+    cutPoint.copy(eye).lerp(anchor, 0.43)
+    hookStart.copy(hook.position)
+    hookAngle = hook.rotation.z
   }
-  return { ...actor, attach, snare }
+  // Start at the last displayed hook pose. Each half recoils in a different
+  // direction, and the freed barb tumbles out of frame under its own weight.
+  function sever(age: number, anchor: T.Vector3) {
+    trap.visible = age < 1.46
+    if (!trap.visible) return
+    const recoil = fade(age, 0, 0.48)
+    hook.position.copy(hookStart).add(v(0.82 * age, 0.54 * age - 2.85 * age * age, 0.51 * age))
+    hook.rotation.z = hookAngle + 5.9 * age
+    const eye = hook.localToWorld(v(0.458, 0.355, 0))
+    const shortEnd = cutPoint.clone().lerp(eye, recoil * 0.83)
+    shortEnd.y += 0.36 * recoil
+    stretch(thread, eye, shortEnd)
+    loose.visible = age < 0.48
+    stretch(loose, cutPoint.clone().lerp(anchor, recoil), anchor)
+    burst.visible = age < 0.36
+    burst.position.copy(cutPoint)
+    burst.rotation.z = age * 0.96
+    burst.scale.setScalar(0.74 + 1.36 * sin(Math.PI * clamp(age / 0.36)))
+    for (const ray of burst.children) ray.scale.x = 1 - fade(age, 0.1, 0.36)
+    cord.color.set(age < 0.23 ? '#cfffff' : '#ffae78')
+  }
+  return { ...actor, attach, snare, sever, cutPoint }
 }
 
 export type Quarry = ReturnType<typeof quarry>
@@ -92,8 +134,31 @@ export function pullFromDock(time: number, actor: Quarry, beast: T.Group, camera
   return strike
 }
 
+// Breach beside the drifting hat, drop back in, then tread water.
+export function resurface(age: number, t: number, actor: Quarry, camera: T.PerspectiveCamera) {
+  const leap = clamp(age / 1.26)
+  const settle = fade(age, 1.2, 2.88)
+  const { fish, cap } = actor
+  cap.visible = false
+  fish.scale.setScalar(0.94)
+  fish.position.set(
+    0.31,
+    -0.02 - 0.58 * (1 - leap) + 6.72 * leap * (1 - leap) + 0.39 * settle + 0.065 * sin(3.26 * t),
+    -1.6,
+  )
+  fish.rotation.set(
+    0.055 * sin(t * 4),
+    -0.82 - 0.3 * settle + 0.12 * sin(t * 1.52),
+    1.08 * (1 - fade(age, 0, 1.05)) - 0.11 + 0.17 * settle + 0.061 * sin(t * 3),
+  )
+  camera.position.set(0.87, 1.24, 4.35 - 0.67 * settle)
+  camera.rotation.x = -0.104 * fade(age, 0.65, 2.76)
+  camera.fov = (Math.atan(Math.max(0.386, 0.428 / camera.aspect)) * 360) / Math.PI
+  return 1 - 0.55 * settle
+}
+
 export function spray(scene: T.Scene) {
-  const root = group(scene, 0.34, 0, -3.97)
+  const root = group(scene)
   const rng = random(93)
   const foam = flat('#ffb198')
   const drops = Array.from({ length: 64 }, () => {
@@ -105,7 +170,8 @@ export function spray(scene: T.Scene) {
     drop.castShadow = false
     return { drop, vx: speed * cos(a), vz: speed * sin(a), vy: 2.1 + rng() * 5.4 }
   })
-  return (time: number) => {
+  return (time: number, x = 0.34, z = -3.97) => {
+    root.position.set(x, 0, z)
     const t = time - cue.splash + 0.12
     root.visible = t > 0 && t < 0.7
     if (root.visible)

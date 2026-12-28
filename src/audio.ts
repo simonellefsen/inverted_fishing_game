@@ -70,7 +70,26 @@ export class Sound {
     source.start(now)
     source.stop(now + length)
   }
-  private ending(time: number, previous: number) {
+  private escape(time: number, previous: number) {
+    const crossed = (cue: number) => previous < cue && time >= cue
+    if (crossed(0)) {
+      this.effect(7800, 1300, 0.19, 1.08, 0, 'noise')
+      this.effect(1940, 390, 0.23, 0.25, 0.04, 'triangle')
+      this.effect(276, 53, 0.62, 0.67)
+    }
+    if (crossed(0.82)) {
+      this.effect(136, 26, 1.08, 0.82, 0, 'triangle')
+      this.effect(185, 1800, 1.86, 0.8, 0, 'noise')
+    }
+    for (const splash of [finale.surface, finale.surface + 1.24]) {
+      if (crossed(splash)) this.effect(2600, 170, 1.21, 0.97, 0, 'noise')
+    }
+    if (crossed(finale.surface + 2.18)) {
+      this.effect(1590, 2840, 0.29, 0.084)
+      this.effect(2190, 1490, 0.23, 0.091, 0.24)
+    }
+  }
+  private ending(time: number, previous: number, canCut: boolean) {
     // Crossed cues only. A pause freezes the audio context, and unmuting
     // mid-scene never plays all the missed effects at once.
     const crossed = (cue: number) => previous < cue && time >= cue
@@ -98,6 +117,10 @@ export class Sound {
       this.effect(1400, 49, 1.59, 1.64, 0, 'noise')
       this.effect(92, 23, 1.77, 0.99)
     }
+    if (canCut && crossed(finale.cutStart)) {
+      this.effect(2430, 2590, 0.58, 0.26)
+      this.effect(4920, 4300, 0.36, 0.09)
+    }
     for (const beat of [0, 0.95, 1.74, 2.38, 2.88]) {
       if (!crossed(finale.underwater + beat)) continue
       this.effect(94, 32, 0.48, 0.8)
@@ -113,14 +136,19 @@ export class Sound {
   update(g: Game, deep: boolean) {
     if (g.paused) return
     const previous = this.lastFrame
-    this.lastFrame = g.stage === 'ending' ? g.elapsed : -1
+    this.lastFrame = g.stage === 'ending' || g.stage === 'escape' ? g.elapsed : -1
     if (!this.ctx || this.muted) return
-    if (g.stage === 'ending') {
+    if (g.stage === 'escape') {
+      this.escape(g.elapsed, this.last === 'escape' ? previous : -1)
       this.last = g.stage
-      this.ending(g.elapsed, previous)
       return
     }
-    if (g.stage === 'ended') {
+    if (g.stage === 'ending') {
+      this.last = g.stage
+      this.ending(g.elapsed, previous, g.canCut)
+      return
+    }
+    if (g.finished) {
       this.last = g.stage
       return
     }
