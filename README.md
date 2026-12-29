@@ -1,6 +1,6 @@
 # Fishing Inversion · Blood + WebAssembly
 
-This is the `blood-wasm` comparison branch. Look for the **Blood WASM** badge on the title screen. [The original TypeScript version](https://fishing-inversion.onrender.com/) stays on `main`. Each site has separate saves and gallery unlocks. For a fair comparison, try the same cast and release choices on each site.
+Blood runs the fishing simulation in WebAssembly. Look for the **Blood WASM** badge on the title screen.
 
 You’re a fish with a bucket hat, a sunny spot on the dock, and a very sharp hook. Six people are swimming in the lake.
 
@@ -8,7 +8,9 @@ You’re a fish with a bucket hat, a sunny spot on the dock, and a very sharp ho
 
 ## Play
 
-[Play the Blood version](https://fishing-inversion-blood.onrender.com/)
+[Play Fishing Inversion](https://fishing-inversion.onrender.com/)
+
+If you started on the [Blood preview URL](https://fishing-inversion-blood.onrender.com/), keep using that link to continue your save. Both sites run the same game, but your browser stores progress and gallery unlocks separately for each address.
 
 The main menu opens on a sunny dock. Pick **New game** to start with an empty tank. If you have a catch log, the game asks before clearing it. **Continue** resumes a paused round or loads your last save. **Endings gallery** shows how many endings you’ve discovered.
 
@@ -16,7 +18,7 @@ Catches, releases, new mornings and endings save automatically in this browser w
 
 ### Add to Home Screen
 
-Open the [Blood version](https://fishing-inversion-blood.onrender.com/) online and choose **Add to Home Screen**. You’ll get an install prompt or instructions for your browser.
+Open the game online at the address where you play and choose **Add to Home Screen**. You’ll get an install prompt or instructions for your browser.
 
 - **iPhone and iPad** — In Safari, tap **Share**, then **Add to Home Screen**. Turn on **Open as Web App** if shown, then tap **Add**. [Apple’s guide](https://support.apple.com/guide/iphone/iphea86e5236/ios)
 - **Android** — In Chrome, tap **Install** when prompted. You can also use Chrome’s menu and look for **Install and create shortcut** or **Add to Home screen**. [Google’s guide](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=en)
@@ -77,13 +79,11 @@ The compiled module and its memory layout are checked into [engine.generated.ts]
 
 ## Host on Render
 
-Deploy this branch as a separate static site named `fishing-inversion-blood`. Keep the original site on `main`.
-
-The [Blueprint](render.yaml) builds one static site. It runs the unit tests before building and publishes only `dist`. Automatic redeployment is off. Review the proposed service in Render before creating it. See [Render’s deployment guide](https://render.com/docs/deploy-to-render) for details.
+The [Blueprint](render.yaml) defines the primary `fishing-inversion` static site on `main`. Render runs the unit tests before building and publishes only `dist`. The existing `fishing-inversion-blood` site also tracks `main` to keep previously installed games working. Automatic redeployment is off for both sites. Deploy the same commit to both when publishing a release.
 
 ## Development
 
-The game uses TypeScript, Three.js, Web Audio, and Vite. The characters, scenery and water shaders are generated in the browser. [Web Audio](src/audio.ts) mixes synthesized cues with [four short casting and water effects](src/sounds) created with Sound, edited and bundled in the HTML for offline play. The [transcribed brief](docs/assets/screenshot-transcript.md) is preserved separately.
+The game uses Blood, WebAssembly, TypeScript, Three.js, Web Audio, and Vite. The characters, scenery and water shaders are generated in the browser. [Web Audio](src/audio.ts) mixes synthesized cues with [four short casting and water effects](src/sounds) created with Sound, edited and bundled in the HTML for offline play. The [transcribed brief](docs/assets/screenshot-transcript.md) is preserved separately.
 
 - [Blood game rules](engine/game.blood) control cast strength, bite timing, line tension, catches, rescues, lake progression and endings.
 - [The dock scene](src/surface.ts) and [underwater scene](src/depths.ts) share a renderer and use separate cameras.

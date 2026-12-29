@@ -1600,7 +1600,7 @@ blockquote {
   }
 }
 
-/* Only the comparison build carries this marker, and only on the title screen. */
+/* Show the Blood WASM badge on the title screen. */
 #engineTag {
   display: none;
 }
