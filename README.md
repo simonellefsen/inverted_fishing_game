@@ -23,7 +23,7 @@ Launch the game online once from the home screen so it can cache the game for of
 
 ### Fishing controls
 
-**On a phone**, tap once to charge a cast and again to release it. When the lure dips, tap again to hook the swimmer. The reel starts automatically. Tap to ease off when the line pulls, then tap to reel again. The pause menu lets you switch to hold controls.
+**On a phone**, tap once to charge a cast and again to release it. When the lure dips, tap again to hook the swimmer. The reel starts automatically. Tap to ease off when the line pulls, then tap to reel again. The pause menu lets you switch to hold controls. The game guards against accidental pinch zoom and fits the controls back into view if the browser restores a magnified page.
 
 **With a mouse or keyboard**, hold the primary mouse button or **Space**. Use the same control for the whole round.
 
@@ -37,7 +37,7 @@ Tap the **glass tank** on the dock or the tank icon to see the last seven catche
 
 Starting a new morning resets the hearts and the lake. The catch log and each swimmer’s release status stay in this browser when local storage is available.
 
-Use the buttons at the top right to inspect the tank, open the endings gallery, toggle sound or pause for instructions. The keyboard shortcuts are **L**, **G**, **M** and **Esc**. Sound starts with a player gesture. Sound effects play once at specific events. Waiting at the dock or underwater is quiet.
+Use the buttons at the top right to inspect the tank, open the endings gallery, toggle sound or pause for instructions. The keyboard shortcuts are **L**, **G**, **M** and **Esc**. Sound starts with a player gesture. A short cast gives a light flick and plop. A stronger cast gives a longer swish and a fuller splash. Each effect plays once, with the splash timed to water entry. Waiting at the dock or underwater is quiet.
 
 Each catch changes the lake. The sun sets over the first six catches. Land a seventh in the same day to see the ending. Repeat catches count, and missed bites and broken lines don’t.
 
@@ -70,7 +70,7 @@ The [Blueprint](render.yaml) builds one static site. It runs the unit tests befo
 
 ## Development
 
-The game uses TypeScript, Three.js, Web Audio, and Vite. The characters, scenery, water shaders, and sound effects are generated in the browser. The [transcribed brief](docs/assets/screenshot-transcript.md) is preserved separately.
+The game uses TypeScript, Three.js, Web Audio, and Vite. The characters, scenery and water shaders are generated in the browser. [Web Audio](src/audio.ts) mixes synthesized cues with [four short casting and water effects](src/sounds) created with Sound, edited and bundled in the HTML for offline play. The [transcribed brief](docs/assets/screenshot-transcript.md) is preserved separately.
 
 - [Game rules](src/game.ts) control cast strength, bite timing, line tension, and catches.
 - [The dock scene](src/surface.ts) and [underwater scene](src/depths.ts) share a renderer and use separate cameras.
@@ -78,6 +78,7 @@ The game uses TypeScript, Three.js, Web Audio, and Vite. The characters, scenery
 - [The ending](src/finale.ts) moves the angler and the creature’s line between scenes. The camera, effects and controls follow the same [game clock](src/game.ts).
 - [The glass tank](src/tank.ts) shares models and a single WebGL context between the dock and the catch log.
 - [Ending records](src/endings.ts) keep each discovery separate from the live game. The [gallery](src/gallery.ts) creates its pictures from those records and plays back a copy of the round.
+- [Phone viewport handling](src/viewport.ts) keeps the canvas and dialogs aligned as the visible area changes. The tank hit test uses the displayed canvas bounds.
 - [Browser controls](src/main.ts) connect the main menu, input and HUD to the game. [Saves](src/save.ts) use the original catch, day and ending keys.
 - [Installation](src/install.ts) uses the [web app manifest](public/manifest.json). Vite versions the [offline cache](src/service-worker.js) from the built game and icons. Each launch tries the network first and falls back to the stored copy.
 - [Unit tests](tests/unit) exercise the rules, gallery persistence, automatic replays and sound cues without a graphics context.

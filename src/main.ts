@@ -4,8 +4,13 @@ import { Game, endings, swimmers, finale, tankSize, rescueCrewSize } from './gam
 import { surface } from './surface'
 import { depths } from './depths'
 import { Sound } from './audio'
+import flick from './sounds/flick.mp3?inline'
+import sweep from './sounds/sweep.mp3?inline'
+import plop from './sounds/plop.mp3?inline'
+import splash from './sounds/splash.mp3?inline'
 import { endingGallery } from './gallery'
 import { setupInstall } from './install'
+import { fitPhone } from './viewport'
 import { loadGame, saveGame } from './save'
 
 const el = (id: string) => document.getElementById(id)!
@@ -38,7 +43,7 @@ function updateInstructions() {
 }
 updateInstructions()
 const cast = el('cast') as HTMLButtonElement
-const sound = new Sound()
+const sound = new Sound({ flick, sweep, plop, splash })
 const saved = loadGame()
 const game = saved ?? new Game()
 let hasSave = !!saved
@@ -48,7 +53,9 @@ function checkpoint() {
   return !sessionOnly
 }
 game.touch = isTouch
-el('game').classList.toggle('touch', isTouch)
+const root = el('game')
+root.classList.toggle('touch', isTouch)
+if (isTouch) fitPhone(root)
 const canvas = document.createElement('canvas')
 if (!canvas.getContext('webgl2', { antialias: true })) {
   el('game').classList.remove('menu')
@@ -79,7 +86,6 @@ resize()
 window.addEventListener('resize', resize)
 const gallery = endingGallery(game, sound, renderWorld, canvas, mute)
 const preview = new Game()
-const root = el('game')
 const menu = el('mainMenu')
 const confirmNew = el('confirmNew') as HTMLDialogElement
 const resume = el('continueGame') as HTMLButtonElement
@@ -300,9 +306,13 @@ window.addEventListener('pointerdown', (e) => {
   e.preventDefault()
   sound.unlock()
   if (e.target === canvas && (game.stage === 'ready' || game.stage === 'caught') && !game.finalCatch) {
+    const bounds = canvas.getBoundingClientRect()
     const ray = new T.Raycaster()
     ray.setFromCamera(
-      new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
+      new T.Vector2(
+        ((e.clientX - bounds.left) / bounds.width) * 2 - 1,
+        1 - ((e.clientY - bounds.top) / bounds.height) * 2,
+      ),
       dock.camera,
     )
     if (ray.intersectObject(dock.tank.root).length) {

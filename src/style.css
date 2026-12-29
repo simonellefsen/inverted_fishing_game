@@ -42,7 +42,14 @@ canvas {
   inset: 0;
   display: block;
 }
+#game,
+dialog {
+  transform: var(--game-fit, none);
+  transform-origin: center;
+}
 #game {
+  position: fixed;
+  touch-action: none;
   overflow: hidden;
   isolation: isolate;
 }

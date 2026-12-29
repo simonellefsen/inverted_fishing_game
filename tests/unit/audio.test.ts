@@ -4,11 +4,14 @@ import { Sound } from '../../src/audio.ts'
 import { Game, finale } from '../../src/game.ts'
 
 // Count the sources Web Audio would start. There is no audio device in CI.
-function listen(t: TestContext) {
+function listen(t: TestContext, clips?: ConstructorParameters<typeof Sound>[0]) {
+  const decoded: number[] = []
   let starts = 0
   const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} }
   const node = () => ({
     gain: param,
+    buffer: { id: 0 },
+    playbackRate: { value: 1 },
     frequency: param,
     connect() {
       return this
@@ -17,6 +20,7 @@ function listen(t: TestContext) {
     disconnect() {},
     start() {
       starts++
+      if (this.buffer.id) decoded.push(this.buffer.id)
     },
   })
   class Context {
@@ -27,6 +31,11 @@ function listen(t: TestContext) {
     createOscillator = node
     createBufferSource = node
     createBiquadFilter = node
+    async decodeAudioData(bytes: ArrayBuffer) {
+      const id = new Uint8Array(bytes)[0]
+      if (!id) throw new Error('Unsupported audio')
+      return { id }
+    }
     createBuffer() {
       return { getChannelData: () => new Float32Array(16) }
     }
@@ -42,9 +51,9 @@ function listen(t: TestContext) {
     Reflect.deleteProperty(globalThis, 'window')
     Reflect.deleteProperty(globalThis, 'AudioContext')
   })
-  const sound = new Sound()
+  const sound = new Sound(clips)
   sound.unlock()
-  return { sound, count: () => starts }
+  return { sound, decoded, count: () => starts }
 }
 
 test('no scheduled bursts at the dock or underwater, even after dark and after mute or pause', (t) => {
@@ -133,4 +142,42 @@ test('returning from the gallery does not repeat the live sound cue', (t) => {
   silent.sync(game)
   silent.update(game)
   assert.equal(count(), after)
+})
+
+test('different casts play different clips, only splashing at water entry', async (t) => {
+  const { sound, decoded, count } = listen(t, {
+    flick: 'data:audio/mpeg;base64,AQ==',
+    sweep: 'data:audio/mpeg;base64,Ag==',
+    plop: 'data:audio/mpeg;base64,Aw==',
+    splash: 'data:audio/mpeg;base64,BA==',
+  })
+  await new Promise((resolve) => setImmediate(resolve))
+  const game = new Game()
+  for (const power of [0.2, 0.9]) {
+    game.power = power
+    game.stage = 'flight'
+    sound.update(game)
+    sound.update(game)
+    game.paused = true
+    game.tick(2)
+    sound.update(game)
+    assert.equal(game.stage, 'flight')
+    game.paused = false
+    game.tick(0.9)
+    sound.update(game)
+    sound.update(game)
+  }
+  assert.deepEqual(decoded, [1, 3, 2, 4])
+  assert.equal(count(), 4)
+})
+
+test('an undecodable clip falls back to one synthesized cue', async (t) => {
+  const { sound, decoded, count } = listen(t, { flick: 'data:audio/mpeg;base64,AA==' })
+  await new Promise((resolve) => setImmediate(resolve))
+  const game = new Game()
+  game.stage = 'flight'
+  sound.update(game)
+  sound.update(game)
+  assert.deepEqual(decoded, [])
+  assert.equal(count(), 1)
 })

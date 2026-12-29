@@ -1,6 +1,8 @@
 import { finale, type Game, type Stage } from './game.ts'
 
-// Short synthesized foley. No remote assets or audio before a user gesture.
+type Cue = 'flick' | 'sweep' | 'plop' | 'splash'
+
+// The clips are bundled into the game, including the offline build.
 export class Sound {
   private ctx?: AudioContext
   private master?: GainNode
@@ -8,10 +10,41 @@ export class Sound {
   private last: Stage = 'ready'
   private lastFrame = -1
   muted = false
+  private readonly clips: Partial<Record<Cue, string>>
+  private readonly buffers: Partial<Record<Cue, AudioBuffer>> = {}
+
+  constructor(clips: Partial<Record<Cue, string>> = {}) {
+    this.clips = clips
+  }
+
+  private async decode(ctx: AudioContext, cue: Cue) {
+    try {
+      const data = await fetch(this.clips[cue]!)
+      this.buffers[cue] = await ctx.decodeAudioData(await data.arrayBuffer())
+    } catch {
+      // Keep synthesized cues available if the browser can't decode a clip.
+    }
+  }
+
+  private playClip(cue: Cue, volume: number, rate: number) {
+    const buffer = this.buffers[cue]
+    if (!buffer) return false
+    const ctx = this.ctx!
+    const amp = ctx.createGain()
+    amp.gain.value = volume
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.playbackRate.value = rate + (Math.random() - 0.5) * 0.065
+    source.connect(amp).connect(this.master!)
+    source.start()
+    return true
+  }
+
   unlock() {
     if (this.muted || !window.AudioContext) return
     if (!this.ctx) {
       const ctx = (this.ctx = new AudioContext())
+      for (const cue of Object.keys(this.clips) as Cue[]) void this.decode(ctx, cue)
       this.master = ctx.createGain()
       this.master.gain.value = 0.29
       this.master.connect(ctx.destination)
@@ -148,14 +181,17 @@ export class Sound {
     if (!changed) return
     switch (g.stage) {
       case 'power':
-        this.effect(330, 770, 0.18, 0.13, 0, 'triangle')
+        // A quiet bail click as the rod draws back.
+        this.effect(2700, 1100, 0.095, 0.14, 0, 'noise')
         break
       case 'flight':
-        this.effect(1400, 190, 0.49, 0.23, 0, 'noise')
+        if (!this.playClip(g.power < 0.55 ? 'flick' : 'sweep', 0.66, 0.98 + g.power * 0.06))
+          this.effect(1400, 190, 0.49, 0.23, 0, 'noise')
         break
       case 'sink':
-        // A small float touching water.
-        this.effect(1430, 570, 0.27, 0.19, 0, 'noise')
+        // Use the actual water entry, so pausing in flight delays the splash.
+        if (!this.playClip(g.power < 0.55 ? 'plop' : 'splash', 0.74, 1.06 - g.power * 0.1))
+          this.effect(1430, 570, 0.27, 0.19, 0, 'noise')
         break
       case 'bite':
         this.effect(1905, 1200, 0.44, 0.2)
