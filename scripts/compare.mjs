@@ -15,7 +15,7 @@ let steps = 0
 let catches = 0
 let results = []
 const keys =
-  'clock elapsed stage power tension slack rescue dread distance perfect biteWindow held fighting help cutStart cutEnd canCut progress loss cutAt safeTime surfaceTime catchesToday finished outcome finalCatch allFree lastChoice savedEscape restoring helperId lastWords'.split(
+  'clock elapsed stage power tension slack rescue dread distance perfect biteWindow held fighting help cutStart cutEnd canCut progress loss cutAt safeTime surfaceTime catchesToday finished outcome finalCatch allFree lastChoice savedEscape restoring helperId lastWords tankCount'.split(
     ' ',
   )
 for (const hz of [30, 60, 120])
@@ -45,7 +45,18 @@ for (const hz of [30, 60, 120])
                 steps,
               }),
             )
+        const threshold = a.held ? (a.fighting ? 0.48 : 0.68) : a.fighting ? 0.18 : 0.33
+        assert.equal(b.warning, a.stage === 'reel' && a.tension > threshold)
+        assert.equal(
+          b.deep,
+          ['sink', 'bite', 'reel', 'rescued'].includes(a.stage) ||
+            (a.stage === 'ending' && a.elapsed >= 5.38) ||
+            (a.stage === 'escape' && a.elapsed < a.surfaceTime),
+        )
         if (action !== 'tick' || a.elapsed === 0) {
+          assert.equal(b.releasedCount, a.releasedToday.length)
+          assert.equal(b.freedCount, a.freedCatches.length)
+          assert.equal(b.uniqueCount, new Set(a.log.map((c) => c.id)).size)
           for (const k of ['log', 'crew', 'catch']) assert.deepEqual(a[k], b[k])
         }
       }

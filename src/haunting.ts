@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Game } from './game'
 import { fade } from './atmosphere'
 import {
   bake,
@@ -208,11 +209,9 @@ function leviathan(scene: T.Scene) {
       obj.receiveShadow = false
     }
   })
-  return (time: number, level: number) => {
-    const rise = fade(level, 4.04, 5.84)
+  return (time: number, rise: number, approach: number) => {
     root.visible = rise > 0
     if (!root.visible) return root
-    const approach = fade(level, 6, 8)
     root.position.set(
       -0.36,
       -3.6 + 5.88 * rise + 0.1 * sin(time * 0.89) + 0.34 * approach,
@@ -250,8 +249,9 @@ export function hauntLake(scene: T.Scene) {
     new T.PointsMaterial({ color: '#ffad72', size: 0.034, transparent: true, depthWrite: false }),
   )
   scene.add(ash)
-  return (time: number, level: number, ended: boolean) => {
-    const beast = monster(time, level)
+  return (game: Game, ended: boolean) => {
+    const { clock: time, level, rise, approach } = game
+    const beast = monster(time, rise, approach)
     for (const figure of figures) figure(time, ended ? 0 : level)
     ash.visible = level > 2.51
     if (!ash.visible) return beast

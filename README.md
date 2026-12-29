@@ -6,7 +6,7 @@ You’re a fish with a bucket hat, a sunny spot on the dock, and a very sharp ho
 
 ![A grinning orange angler beside a glass tank on a sunny dock](docs/assets/dock.png)
 
-## Play
+## 1. Play
 
 [Play Fishing Inversion](https://fishing-inversion.onrender.com/)
 
@@ -47,7 +47,7 @@ Each catch changes the lake. The sun sets over the first six catches. Land a sev
 
 You can pause the ending using the pause button or **Esc**. Choose **Replay ending** to try again or **Start a new morning** to return to daylight and keep your catch log. After completing a day, **Continue** opens the most recent end screen.
 
-## Endings gallery
+### Endings gallery
 
 Choose **Endings gallery** on the main menu, tap the filmstrip while playing, or press **G**. Each ending you’ve seen has a picture and a play button. The other cards stay locked and reveal no details. Pick a card to watch its full scene automatically. Pause, mute or choose **Watch again** during playback. Use **Gallery** or **Esc** to go back, then close the gallery to resume your game.
 
@@ -55,7 +55,43 @@ Gallery replays leave your catches, releases and current ending untouched. To tr
 
 Discoveries survive new games, new mornings and reloads in the same browser when local storage is available. Older saves can import the ending still on their end screen. The previous version kept no history of earlier endings.
 
-## Run locally
+## 2. How our game is built
+
+This is the actual architecture of Fishing Inversion. The Blood compiler turns the game rules into WebAssembly (WASM). Vite turns TypeScript into JavaScript and bundles both parts into a single HTML file. The game runs on your device, even when you play offline.
+
+```mermaid
+flowchart TD
+    A["🩸 Blood source<br/>engine/*.blood"] --> B["Blood compiler"]
+    B --> C["WebAssembly<br/>Embedded in the game"]
+    D["TypeScript source<br/>src/*.ts"] --> E["Vite"]
+    E --> F["JavaScript"]
+
+    C --> P["Your phone's browser"]
+    F --> P
+
+    subgraph Browser[" "]
+        P --> G
+        P --> H
+        G["⚙️ WASM engine<br/>Fishing, lake and endings"]
+        H["🎮 JavaScript<br/>Controls, sound and saves"]
+        G <-->|Inputs and game state| H
+        H --> I["Three.js and WebGL<br/>3D rendering"]
+        I --> J["📱 Your screen"]
+    end
+
+    style A fill:#a61b32,color:#fff,stroke:#811629
+    style C fill:#6347c7,color:#fff,stroke:#463498
+    style G fill:#6347c7,color:#fff,stroke:#463498
+    style D fill:#2775bf,color:#fff,stroke:#175594
+    style F fill:#f1d64f,color:#111,stroke:#b29713
+    style H fill:#f1d64f,color:#111,stroke:#b29713
+```
+
+**What happens when you cast?** The first tap starts charging. The [browser controls](src/main.ts) send that tap through the [TypeScript bridge](src/simulation.ts) to Blood’s `advance` function. On each frame, JavaScript passes the elapsed time. On the second tap, [Blood](engine/game.blood) uses the current power to select a swimmer, calculate the cast distance and start the lure’s flight.
+
+JavaScript reads the results directly from WebAssembly memory. Three.js draws the cast and Web Audio plays the splash when the lure lands. The [catch log](engine/journal.blood) lives in that same memory during play. The browser [saves a copy](src/save.ts) on your device so you can continue later. Each gallery replay has its own memory, so watching an ending leaves the live game untouched.
+
+## 3. Run locally
 
 Use Node.js 24 and a browser with WebGL 2 and WebAssembly enabled.
 
@@ -66,29 +102,29 @@ npm run dev
 
 Open the local address printed by Vite. To make a portable copy, run `npm run build` and open **dist/index.html** directly in a browser. The HTML includes the game, fonts, icon, and license notices. For installation and offline testing, serve the whole build with `npm run preview` on localhost or publish `dist` at the root of an HTTPS site. The service worker runs only in production builds.
 
-## Rebuild the Blood engine
+### Rebuild the Blood engine
 
-The [Blood simulation](engine/game.blood) runs every frame. [The TypeScript bridge](src/simulation.ts) passes a fixed-size round state to its `advance` export. The menu, live round and gallery keep independent state. [The game adapter](src/game.ts) supplies swimmer data, names and the persistent catch log. Three.js draws the same scenes as the original release.
-
-The compiled module and its memory layout are checked into [engine.generated.ts](src/engine.generated.ts). Vite embeds them in the portable game. Normal builds verify the source fingerprint and run the game tests against the embedded WebAssembly. A compiler is only needed to change the simulation.
+The compiled module and its memory layout are checked into [engine.generated.ts](src/engine.generated.ts). Vite embeds them in the portable game. Normal builds verify the source fingerprint. The test suite runs against the embedded WebAssembly. You only need the Blood compiler when changing the engine.
 
 1. Put [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26), a wasm32-capable Clang and `wasm-ld` on your PATH.
 2. Run `npm run blood` to test, check, lint and compile for `wasm32-unknown-unknown`. The [build script](scripts/blood.mjs) reads the compiler's C header for field offsets and enum values. It leaves the raw module and header in `output/blood/`.
 3. Run `npm test`, `npm run check` and `npm run build`. Commit the updated source and generated module together.
 4. In a checkout with the original Git history, run `npm run compare` to replay the same inputs through the original engine at `aed9163` and this one. It compares all four outcomes with touch and hold controls at 30, 60 and 120 Hz.
 
-## Host on Render
+## 4. Host on Render
 
 The [Blueprint](render.yaml) defines the primary `fishing-inversion` static site on `main`. Render runs the unit tests before building and publishes only `dist`. The existing `fishing-inversion-blood` site also tracks `main` to keep previously installed games working. Automatic redeployment is off for both sites. Deploy the same commit to both when publishing a release.
 
-## Development
+## 5. Development
 
 The game uses Blood, WebAssembly, TypeScript, Three.js, Web Audio, and Vite. The characters, scenery and water shaders are generated in the browser. [Web Audio](src/audio.ts) mixes synthesized cues with [four short casting and water effects](src/sounds) created with Sound, edited and bundled in the HTML for offline play. The [transcribed brief](docs/assets/screenshot-transcript.md) is preserved separately.
 
-- [Blood game rules](engine/game.blood) control cast strength, bite timing, line tension, catches, rescues, lake progression and endings.
+- [The simulation](engine/game.blood) handles input, casting, reeling, rescues and ending transitions. [Shared rules](engine/rules.blood) define measurements, timing and gallery unlocks.
+- [The journal](engine/journal.blood) handles landings, releases, returning crews and saved days. [Lake encounters](engine/lake.blood) determine how close the swimmers and creature come.
+- [The browser adapter](src/game.ts) maps engine results to names, dialogue, tank pages and the existing save format.
 - [The dock scene](src/surface.ts) and [underwater scene](src/depths.ts) share a renderer and use separate cameras.
-- [Atmosphere](src/atmosphere.ts) and [lake encounters](src/haunting.ts) follow the same catch progression as the angler and sound effects.
-- [The ending](src/finale.ts) moves the angler and the creature’s line between scenes. The camera, effects and controls follow the same [game clock](src/game.ts).
+- [Atmosphere](src/atmosphere.ts) and [lake effects](src/haunting.ts) follow the same catch progression as the angler and sound effects.
+- [The ending](src/finale.ts) moves the angler and the creature’s line between scenes. The camera, effects and controls follow the same [game clock](engine/game.blood).
 - [The glass tank](src/tank.ts) shares models and a single WebGL context between the dock and the catch log.
 - [Ending records](src/endings.ts) keep each discovery separate from the live game. The [gallery](src/gallery.ts) creates its pictures from those records and plays back a copy of the round.
 - [Phone viewport handling](src/viewport.ts) keeps the canvas and dialogs aligned as the visible area changes. The tank hit test uses the displayed canvas bounds.

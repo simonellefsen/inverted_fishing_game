@@ -25,9 +25,9 @@ export function saveGame(game: Game, store?: Store) {
   try {
     const storage = store ?? localStorage
     const count = game.log.length
-    const ending = game.finalCatch && !game.finished ? 'pending:' + count : game.savedEscape
+    const ending = game.pending ? 'pending:' + count : game.savedEscape
     storage.setItem(logKey, JSON.stringify(game.log))
-    storage.setItem(dawnKey, String(count - game.catchesToday))
+    storage.setItem(dawnKey, String(game.dawn))
     if (ending) storage.setItem(endingKey, ending)
     else storage.removeItem(endingKey)
     return true

@@ -1,6 +1,8 @@
-import { endings, finale, Game, readLog, rescueCrewSize, type Catch, type Ending } from './game.ts'
+import { finale, Game, readLog, type Catch, type Ending } from './game.ts'
+import { results } from './engine.generated.ts'
+import { unlock } from './simulation.ts'
 
-export const slots = Object.keys(endings) as Ending[]
+export const slots = results.filter((id): id is Ending => id !== 'none')
 export const galleryKey = 'fishing-inversion.endings.v1'
 
 type Snapshot = { ending: Ending; catches: Catch[]; crew: Catch[] }
@@ -9,6 +11,16 @@ type Snapshot = { ending: Ending; catches: Catch[]; crew: Catch[] }
 // tank, so the seven most recent catches alone don't identify the crew.
 export class Gallery {
   private unlocked = new Map<Ending, Snapshot>()
+
+  private mask = 0
+  private record(snapshot: Snapshot) {
+    const { ending, catches, crew } = snapshot
+    const next = unlock(this.mask, results.indexOf(ending), catches.length, crew.length)
+    if (next === this.mask) return false
+    this.mask = next
+    this.unlocked.set(ending, snapshot)
+    return true
+  }
 
   constructor(saved: string | null = null) {
     try {
@@ -19,10 +31,7 @@ export class Gallery {
         const { ending } = entry
         const catches = readLog(JSON.stringify(entry.catches))
         const crew = readLog(JSON.stringify(entry.crew))
-        const size =
-          ending === 'restored' ? finale.catchNumber : ending === 'rescue' ? rescueCrewSize : 0
-        if (catches.length === finale.catchNumber && crew.length === size)
-          this.unlocked.set(ending, { ending, catches, crew })
+        this.record({ ending, catches, crew })
       }
     } catch {
       // Corrupt gallery data must never block fishing or loading the catch log.
@@ -43,8 +52,7 @@ export class Gallery {
       return c.releasedOn === undefined ? { ...c } : { ...c, releasedOn: 0 }
     })
     const crew = game.crew.map((c) => ({ ...c, releasedOn: 0 }))
-    this.unlocked.set(ending, { ending, catches, crew })
-    return true
+    return this.record({ ending, catches, crew })
   }
   play(ending: Ending) {
     const record = this.unlocked.get(ending)

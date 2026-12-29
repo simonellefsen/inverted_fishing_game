@@ -1,0 +1,87 @@
+namespace fishing
+
+// Each game owns two buffers in Wasm memory. Only the log grows. The
+// fixed-size crew preserves who came back, even after later releases.
+priv fn remember(mut s: Round, id: u32) {
+    s.zone_mask ^= 1 << (id % 3)
+    let bit: u32 = 1 << id
+    if (s.seen & bit) == 0 { s.unique += 1 }
+    s.seen |= bit
+}
+
+priv fn bounds(mut s: Round) {
+    let n = (Rules {}).catch_number
+    s.pages = if s.total == 0 { 1 } else { 1 + (s.total - 1) / n }
+    // A legacy save can span more than seven catches without a dawn marker.
+    s.round_start = s.total - std.num.min(s.today, n)
+}
+
+priv fn count_release(mut s: Round, index: u32) {
+    s.released += 1
+    if index >= s.round_start { s.freed += 1 }
+    if index + 1 == s.total { s.last_free = 1 }
+}
+
+priv fn free_entry(mut s: Round, mut log: [Entry], index: u32) {
+    if index >= s.total || s.stage == .Ending || s.stage == .Escape { return }
+    let i = index.to_u64()
+    if log[i].freed_on != 0 { return }
+    log[i].freed_on = s.dawn + 1
+    s.changed = index + 1
+    count_release(mut s, index)
+}
+
+priv fn land(mut s: Round, mut log: [Entry]) {
+    log[s.total.to_u64()] = Entry { id: s.swimmer, length: s.length, mass: s.mass }
+    s.total += 1
+    s.changed = s.total
+    s.active = s.total
+    let id = s.swimmer
+    remember(mut s, id)
+    bounds(mut s)
+}
+
+priv fn recruit(s: Round, log: [Entry], mut crew: [Entry]) {
+    if s.crew == 0 { return }
+    // Older captives may join a rescue, but only today's seven can restore the lake.
+    let first = if s.crew == (Rules {}).catch_number { s.round_start } else { 0 }
+    let n: u64 = 0
+    for i in first.to_u64()..s.total.to_u64() {
+        if log[i].freed_on != s.dawn + 1 { continue }
+        crew[n] = log[i]
+        n += 1
+        if n == s.crew.to_u64() { return }
+    }
+}
+
+priv fn restore(mut s: Round, log: [Entry]) {
+    let r = Rules {}
+    if s.dawn > s.total { s.dawn = 0 }
+    s.today = s.total - s.dawn
+    s.landed_at = -2.0
+    bounds(mut s)
+    for i in 0..s.total.to_u64() {
+        remember(mut s, log[i].id)
+        if log[i].freed_on == s.dawn + 1 { count_release(mut s, i.to_u32()) }
+    }
+    if s.today < r.catch_number { return }
+    s.active = s.total
+    let entry = log[s.total.to_u64() - 1]
+    s.swimmer = entry.id
+    s.length = entry.length
+    s.mass = entry.mass
+    // A completed ending is historical. New releases affect only a replay.
+    s.stage = match s.save {
+        .Pending => .Caught,
+        .Escape => .Escaped,
+        .Rescue if s.released >= r.rescuers => {
+            s.crew = r.rescuers
+            .Escaped
+        },
+        .Restored if s.freed == r.catch_number => {
+            s.crew = r.catch_number
+            .Escaped
+        },
+        _ => .Ended,
+    }
+}

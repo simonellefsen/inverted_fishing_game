@@ -187,7 +187,7 @@ export function surface(renderer: T.WebGLRenderer) {
     const ended = stage === 'ended'
     const free = stage === 'escape' || stage === 'escaped'
     const together = free && game.restoring
-    const aboveWater = (stage === 'escaped' ? game.safeTime : elapsed) - game.surfaceTime
+    const { aboveWater, level } = game
     const sequence = ending ? elapsed : -1
     const deposit = stage === 'caught' && !game.finalCatch ? fade(elapsed, 0.57, 1.65) : 0
     const catches = game.tank()
@@ -203,7 +203,6 @@ export function surface(renderer: T.WebGLRenderer) {
     camera.fov = (Math.atan(Math.max(0.393, 0.587 / aspect)) * 360) / PI
     camera.position.set(-0.79 * portrait - 0.51 * lift * (1 - portrait), 3, 6.9 - 0.38 * lift)
     camera.rotation.x = -0.135 - 0.165 * clamp((1.46 - aspect) / 0.97) + 0.021 * lift
-    const level = free ? mix(3.46, together ? 0 : 1.17, fade(aboveWater, 0, 3.47)) : game.dread
     const night = fade(level, 1, 5)
     pads.position.y = -0.44 * fade(level, 3, 5)
     pads.visible = level < 5
@@ -219,7 +218,7 @@ export function surface(renderer: T.WebGLRenderer) {
     fire.intensity = night * (1.68 + 0.21 * sin(t * 3.1) + 0.14 * sin(t * 7))
     sun.position.y = 8 - night * 5
     view(t, level)
-    const beast = haunt(t, level, ended || free)
+    const beast = haunt(game, ended || free)
     fish.attach(scene)
     let panic = ending
       ? pullFromDock(elapsed, fish, beast, camera)
@@ -305,7 +304,7 @@ export function surface(renderer: T.WebGLRenderer) {
     }
     catchModel.root.visible = win && drop < 1 && deposit < 1 && game.catch.releasedOn === undefined
     if (win) {
-      catchModel.pose(game.catch.id, t, 1, true)
+      catchModel.pose(game.swimmerId, t, 1, true)
       catchModel.root.position.copy(float.position).add(v(0.034, -0.694, 0.031))
       catchModel.root.position.lerp(tank.root.position.clone().add(v(0, 0.39, 0)), deposit)
       catchModel.root.position.y += 1.48 * sin(PI * deposit)

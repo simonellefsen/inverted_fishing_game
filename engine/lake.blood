@@ -1,0 +1,53 @@
+namespace fishing
+
+priv fn fade(value: f64, start: f64, end: f64) -> f64 {
+    let x = clamp((value - start) / (end - start))
+    x * x * (3.0 - 2.0 * x)
+}
+
+priv fn mix(a: f64, b: f64, t: f64) -> f64 {
+    a + (b - a) * t
+}
+
+// All actors follow simulation time, including in paused and gallery rounds.
+// Screen coordinates, skeletal poses, lighting and sound belong to the host.
+priv fn encounter(mut s: Round) {
+    let r = Rules {}
+    let escaping = s.stage == .Escape
+    let ending = s.stage == .Ending
+    let free = escaping || s.stage == .Escaped
+    let age = if escaping { s.elapsed } else { 0.0 }
+    let surfacing = if s.stage == .Escaped { s.safe_time } else { s.elapsed }
+    s.above_water = surfacing - s.surface_time
+    s.deep = flag(match s.stage {
+        .Sink | .Bite | .Reel | .Rescued => true,
+        .Ending => s.elapsed >= r.underwater,
+        .Escape => s.elapsed < s.surface_time,
+        _ => false,
+    })
+    s.level = s.dread
+    if free && s.deep == 0 {
+        let light = if s.restoring != 0 { 0.0 } else { 1.17 }
+        s.level = mix(3.46, light, fade(s.above_water, 0.0, 3.47))
+    } else if escaping {
+        if s.restoring != 0 {
+            s.level = mix(s.dread, 0.0, fade(age, r.defeat - 0.18, r.battle + 0.58))
+        } else {
+            s.level = mix(s.dread, 0.45, fade(age, 0.44, r.surface))
+        }
+    }
+
+    // The target hesitates until the lure is close. A helper must make
+    // contact before the pair can flee. Panic draws the creature closer.
+    s.dip = if s.stage == .Sink { fade(s.elapsed, 0.0, r.dive) } else { 1.0 }
+    s.reach = if s.stage == .Sink { fade(s.elapsed / r.dive, 0.65, 1.0) } else { 1.0 }
+    s.assist = fade(s.help, 0.0, 1.0)
+    s.grip = fade(s.assist, 0.44, 1.0)
+    s.tow = if s.stage == .Rescued { fade(s.elapsed, 0.0, r.rescue) } else { 0.0 }
+    s.fear = if s.stage == .Reel { 0.86 + s.progress * 0.14 } else { s.dip * 0.86 }
+    let near = fade(s.level, 1.0, 7.0) * 0.78
+    let alert = s.fear * (0.82 + 0.18 * fade(s.level, 0.0, 2.0))
+    s.threat = if ending || escaping { 1.0 } else { mix(alert, 1.0, near) }
+    s.rise = fade(s.level, 4.04, 5.84)
+    s.approach = fade(s.level, 6.0, 8.0)
+}

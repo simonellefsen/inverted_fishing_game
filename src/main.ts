@@ -156,7 +156,7 @@ function close() {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
 function open(book = false) {
-  if (panel.open || (book && (game.stage === 'ending' || game.stage === 'escape'))) return
+  if (panel.open || (book && !game.canInspect)) return
   game.interrupt()
   game.paused = true
   sound.pause()
@@ -170,9 +170,8 @@ function open(book = false) {
     page = 0
     panel.classList.add('tank')
     glass.append(canvas)
-    const unique = new Set(game.log.map((c) => c.id))
     el('stats').textContent = game.log.length
-      ? game.log.length + ' caught · ' + unique.size + ' of ' + swimmers.length + ' found'
+      ? game.log.length + ' caught · ' + game.uniqueCount + ' of ' + swimmers.length + ' found'
       : 'No catches yet. Try casting at different distances to find all six swimmers.'
     showPage()
   }
@@ -182,8 +181,8 @@ function open(book = false) {
 }
 function showReleases() {
   el('freedom').hidden = !game.log.length
-  const n = game.releasedToday.length
-  const enough = n >= rescueCrewSize
+  const n = game.releasedCount
+  const enough = game.rescueReady
   el('hearts').replaceChildren()
   for (let i = 0; i < rescueCrewSize; i++) {
     const heart = document.createElement('span')
@@ -199,8 +198,10 @@ function showReleases() {
     status.textContent =
       (game.finished && !game.crew.length ? 'Replay for help' : 'Rescue ready') +
       ' · ' +
-      game.freedCatches.length +
-      '/7 free this round'
+      game.freedCount +
+      '/' +
+      finale.catchNumber +
+      ' free this round'
   } else status.textContent = n + ' of ' + rescueCrewSize + ' released today'
 }
 function showPage() {
@@ -305,7 +306,7 @@ window.addEventListener('pointerdown', (e) => {
     return
   e.preventDefault()
   sound.unlock()
-  if (e.target === canvas && (game.stage === 'ready' || game.stage === 'caught') && !game.finalCatch) {
+  if (e.target === canvas && game.canTapTank) {
     const bounds = canvas.getBoundingClientRect()
     const ray = new T.Raycaster()
     ray.setFromCamera(
@@ -386,12 +387,7 @@ function blur() {
   }
   if (inMenu()) return
   game.interrupt()
-  if (
-    !game.finished &&
-    !['ready', 'lost'].includes(game.stage) &&
-    (game.stage !== 'caught' || game.finalCatch)
-  )
-    open()
+  if (game.autoPause) open()
 }
 window.addEventListener('blur', blur)
 document.addEventListener('visibilitychange', () => {
@@ -400,12 +396,10 @@ document.addEventListener('visibilitychange', () => {
 
 let previousStage = ''
 function ui(deep: boolean) {
-  const { stage, tension, progress, held, slack } = game
+  const { stage, tension, progress, held, warning } = game
   const reel = stage === 'reel',
     bite = stage === 'bite',
     power = stage === 'power'
-  // Separate release and resume thresholds give a tap player time to react.
-  const warning = reel && tension > (held ? (game.fighting ? 0.48 : 0.68) : game.fighting ? 0.18 : 0.33)
   const labels = {
     ready: tapping ? 'Tap to cast' : 'Hold to cast',
     power: tapping ? 'Tap to release' : 'Release to cast',
@@ -459,7 +453,7 @@ function ui(deep: boolean) {
     el('announcement').textContent = label
   }
   const hint = reel
-    ? slack > 1
+    ? game.slackWarning
       ? 'Hurry, the line is going slack!'
       : warning
         ? held
@@ -596,10 +590,7 @@ function draw(now: number) {
 renderer.setAnimationLoop(draw)
 
 function renderWorld(round: Game, aspect = innerWidth / innerHeight) {
-  const deep =
-    ['sink', 'bite', 'reel', 'rescued'].includes(round.stage) ||
-    (round.stage === 'ending' && round.elapsed >= finale.underwater) ||
-    (round.stage === 'escape' && round.elapsed < round.surfaceTime)
+  const deep = round.deep
   const world = deep ? underwater : dock
   world.update(round, aspect)
   renderer.render(world.scene, world.camera)

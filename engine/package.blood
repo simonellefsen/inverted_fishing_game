@@ -1,5 +1,5 @@
 Package {
     name: "fishing"
     version: "0.1.0"
-    ffi: Ffi { symbols: ["advance"] }
+    ffi: Ffi { symbols: ["advance", "rules", "unlock"] }
 }

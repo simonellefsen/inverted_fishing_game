@@ -17,7 +17,7 @@ import {
   type Point,
 } from './shape'
 import { fade, shallows } from './atmosphere'
-import { Game, diveTime, finale, rescueTime } from './game'
+import { Game, finale } from './game'
 import type { Quarry } from './finale'
 import { lure, swimmer } from './swimmer'
 
@@ -244,25 +244,11 @@ export function depths(angler: Quarry) {
     const saved = game.stage === 'rescued'
     const reeling = game.stage === 'reel'
     const progress = reeling || saved ? game.progress : 0
-    const help = smooth(game.help)
-    const away = saved ? smooth(elapsed / rescueTime) : 0
-    const grip = fade(help, 0.44, 1)
+    const { assist: help, tow: away, grip, dip, fear, reach, level, restoring: together } = game
     helper.root.visible = help > 0
-    const dip = game.stage === 'sink' ? smooth(elapsed / diveTime) : 1
     const bite = game.stage === 'bite'
-    const fear = reeling ? 0.86 + progress * 0.14 : bite ? 0.86 : dip * 0.86
-    const together = game.restoring
-    const level = together
-      ? mix(game.dread, 0, fade(age, finale.defeat - 0.18, finale.battle + 0.58))
-      : mix(game.dread, 0.45, fade(age, 0.44, finale.surface))
     const night = fade(level, 0, 6)
-    const close = fade(level, 1, 7) * 0.78
-    const monster = haunt(
-      t,
-      ending ? 1 : mix(fear * (0.82 + 0.18 * fade(level, 0, 2)), 1, close),
-      aspect,
-      level,
-    )
+    const monster = haunt(t, game.threat, aspect, level)
     bg.uniforms.level.value = level
     shallows(fog.color, level)
     fog.density = 0.087 - night * 0.042
@@ -389,7 +375,6 @@ export function depths(angler: Quarry) {
     lamp.position.set(x, hook.position.y - 0.19, 0.28)
     lamp.intensity = (bite ? 2.54 : 0.79) + 0.39 * sin(t * 5)
     const panic = reeling || bite ? 1 : dip
-    const reach = game.stage === 'sink' ? smooth((elapsed / diveTime - 0.65) / 0.35) : 1
     victim.root.position.set(
       mix(-1.28 * narrow, x - 0.48, reach),
       -0.19 + 0.084 * sin(t * 3) + progress * 0.32,
@@ -401,7 +386,7 @@ export function depths(angler: Quarry) {
     victim.root.position.y -= away * 1.23
     victim.root.position.z = -away * 3.1
     victim.root.rotation.z += 0.19 * grip + 0.66 * away
-    victim.pose(game.catch.id, t, panic, reeling)
+    victim.pose(game.swimmerId, t, panic, reeling)
     if (reeling) victim.gripHook(v(x, y - 0.56 * hook.scale.y, 0.055))
     if (helper.root.visible) {
       // A second swimmer dives in from the left, takes the free hand

@@ -1,0 +1,52 @@
+namespace fishing
+
+test "a landing updates the log once, even when the tank is paused" {
+    let log = Vec.filled<Entry>(8, Entry {})
+    let crew = Vec.filled<Entry>(7, Entry {})
+    let s = Round { stage: .Land, swimmer: 2, length: 34.0, mass: 526.0 }
+    advance(mut s, mut log, mut crew, .Tick, 1.6, 0)
+    assert s.stage == .Caught && s.changed == 1 && s.active == 1
+    assert log[0].mass == 526.0 && log[0].id == 2
+    assert s.unique == 1 && s.zone_mask == 4
+    advance(mut s, mut log, mut crew, .Pause, 0.0, 0)
+    advance(mut s, mut log, mut crew, .Tap, 0.0, 0)
+    assert s.stage == .Caught && s.changed == 0
+    advance(mut s, mut log, mut crew, .Free, 0.0, 0)
+    assert s.changed == 1 && log[0].freed_on == 1
+    advance(mut s, mut log, mut crew, .Free, 0.0, 0)
+    assert s.changed == 0 && s.released == 1
+    advance(mut s, mut log, mut crew, .Morning, 0.0, 0)
+    assert s.dawn == 1 && s.today == 0 && s.released == 0
+    assert s.total == 1 && s.zone_mask == 4
+}
+
+test "historic releases can rescue but cannot replace a missing seventh swimmer" {
+    let log = Vec.filled<Entry>(8, Entry { freed_on: 2 })
+    log[0].id = 5
+    log[7].freed_on = 0
+    let crew = Vec.filled<Entry>(7, Entry {})
+    let s = Round { total: 8, dawn: 1, save: .Pending }
+    advance(mut s, mut log, mut crew, .Load, 0.0, 0)
+    assert s.choice == 1 && s.freed == 6 && s.released == 7
+    advance(mut s, mut log, mut crew, .FreeLast, 0.0, 0)
+    assert s.changed == 8 && s.crew == 7 && s.stage == .Ending
+    assert crew[0].id == 0 && crew[6].freed_on == 2
+    advance(mut s, mut log, mut crew, .Tick, 8.07, 0)
+    assert s.stage == .Escape && s.deep == 1
+    advance(mut s, mut log, mut crew, .Tick, 11.0, 0)
+    assert s.save == .Restored && s.level == 0.0 && s.deep == 0
+}
+
+test "the lure and the helper follow the round clock" {
+    let s = Round { stage: .Sink, today: 4 }
+    step(mut s, .Tick, 1.725)
+    assert s.deep == 1 && s.dip == 0.5 && s.reach == 0.0
+    step(mut s, .Tick, 1.725)
+    assert s.stage == .Bite && s.reach == 1.0
+    step(mut s, .Tap, 0.0)
+    step(mut s, .Tick, 1.4)
+    assert s.grip == 1.0 && s.warning == 1
+    step(mut s, .Tap, 0.0)
+    step(mut s, .Tick, 1.0)
+    assert s.warning == 0 && s.rescue > 0.0
+}

@@ -1,0 +1,96 @@
+namespace fishing
+
+// Shared with animation and audio through the generated browser bindings.
+@repr(C)
+pub struct Rules {
+    flight: f64 = 0.88
+    dive: f64 = 3.45
+    landing: f64 = 1.6
+    rescue: f64 = 1.85
+    warning: f64 = 2.45
+    cast: f64 = 0.65
+    hook: f64 = 1.65
+    pull: f64 = 3.65
+    splash: f64 = 4.93
+    underwater: f64 = 5.38
+    cut_start: f64 = 6.62
+    cut_end: f64 = 7.34
+    rescue_cut: f64 = 8.07
+    lunge: f64 = 9.18
+    snap: f64 = 9.68
+    finish: f64 = 11.5
+    defeat: f64 = 3.15
+    battle: f64 = 3.9
+    surface: f64 = 2.26
+    safe: f64 = 5.76
+    catch_number: u32 = 7
+    rescuers: u32 = 3
+}
+
+@export("rules")
+pub fn rules(mut out: Rules) {
+    out = Rules {}
+}
+
+@repr(u32) @derive(Copy, Eq)
+pub enum Ending { None, Bait, Escape, Rescue, Restored }
+
+priv fn valid_card(ending: Ending, catches: u32, crew: u32) -> bool {
+    let r = Rules {}
+    if catches != r.catch_number { return false }
+    match ending {
+        .None => false,
+        .Bait | .Escape => crew == 0,
+        .Rescue => crew == r.rescuers,
+        .Restored => crew == r.catch_number,
+    }
+}
+
+// Replaying a known ending must keep the original snapshot.
+@export("unlock")
+pub fn unlock(mask: u32, ending: Ending, catches: u32, crew: u32) -> u32 {
+    if !valid_card(ending, catches, crew) { return mask }
+    let bit: u32 = match ending {
+        .None => 0,
+        .Bait => 1,
+        .Escape => 2,
+        .Rescue => 4,
+        .Restored => 8,
+    }
+    mask | bit
+}
+
+@repr(C) @derive(Copy)
+pub struct Entry {
+    length: f64 = 0.0
+    mass: f64 = 0.0
+    id: u32 = 0
+    // Zero = in the tank. Otherwise one plus the log offset at dawn.
+    freed_on: u32 = 0
+}
+
+priv fn measure(id: u32, scale: f64) -> Entry {
+    let person = match id {
+        0 => Entry { length: 23.0, mass: 188.0 },
+        1 => Entry { length: 26.0, mass: 233.0 },
+        2 => Entry { length: 29.0, mass: 320.0 },
+        3 => Entry { length: 27.0, mass: 248.0 },
+        4 => Entry { length: 31.0, mass: 379.0 },
+        _ => Entry { length: 25.0, mass: 219.0 },
+    }
+    let volume = scale * scale * scale
+    Entry {
+        id,
+        length: std.f64.floor(person.length * scale + 0.5),
+        mass: std.f64.floor(person.mass * volume + 0.5),
+    }
+}
+
+test "only complete gallery records unlock cards" {
+    assert unlock(0, .None, 7, 0) == 0
+    assert unlock(0, .Bait, 6, 0) == 0
+    assert unlock(0, .Restored, 7, 3) == 0
+    assert unlock(2, .Rescue, 7, 3) == 6
+    assert unlock(6, .Rescue, 7, 3) == 6
+    assert measure(2, 1.18).mass == 526.0
+}

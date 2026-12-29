@@ -92,7 +92,7 @@ export function endingGallery(
   }
   function open() {
     if (panel.open || game.paused) return
-    if (!world.classList.contains('menu') && (game.stage === 'ending' || game.stage === 'escape')) return
+    if (!world.classList.contains('menu') && !game.canInspect) return
     game.paused = true
     sound.pause()
     showCards()
