@@ -4,12 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build",
+    "blood": "node scripts/blood.mjs",
+    "compare": "node --experimental-strip-types scripts/compare.mjs",
+    "dev": "node scripts/blood.mjs --verify && vite --host 127.0.0.1",
+    "build": "node scripts/blood.mjs --verify && tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --experimental-strip-types --test tests/unit/*.test.ts",
-    "format": "prettier --write src tests index.html vite.config.ts",
-    "check": "prettier --check src tests index.html vite.config.ts"
+    "test": "node scripts/blood.mjs --verify && node --experimental-strip-types --test tests/unit/*.test.ts",
+    "format": "prettier --write src tests scripts index.html vite.config.ts",
+    "check": "prettier --check src tests scripts index.html vite.config.ts"
   },
   "engines": {
     "node": ">=22.18.0"

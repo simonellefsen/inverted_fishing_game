@@ -6,20 +6,27 @@
     <meta name="theme-color" content="#163849" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Fishing Inversion" />
+    <meta name="apple-mobile-web-app-title" content="Fishing Blood" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta
       name="description"
       content="A sunny day at the lake. A hungry fish on the dock. A little 3D fishing game with the roles reversed."
     />
-    <title>Fishing Inversion</title>
+    <title>Fishing Inversion · Blood + WebAssembly</title>
   </head>
   <body>
     <main id="game" class="menu">
       <div id="view" aria-hidden="true"></div>
       <div id="shade"></div>
       <div id="cover">
+        <span id="engineTag"
+          ><svg viewBox="0 0 20 24" aria-hidden="true">
+            <path fill="#ff704b" stroke="none" d="M10 1C8 6 2 11 2 15a8 8 0 0 0 16 0c0-4-6-9-8-14Z" />
+            <path d="M6 15q0 3 3 4" stroke="#fff4d8" />
+          </svg>
+          Blood <span>WASM</span></span
+        >
         <h1 aria-label="Fishing Inversion">
           <svg viewBox="0 0 310 160" aria-hidden="true">
             <defs>

@@ -1,4 +1,7 @@
-import { clamp, mix } from './math.ts'
+import { Simulation } from './simulation.ts'
+import { F, U } from './engine.generated.ts'
+
+export type { Stage, Loss } from './simulation.ts'
 
 export const swimmers = [
   {
@@ -64,21 +67,6 @@ export const swimmers = [
 ]
 // The log offset at dawn identifies a day, including day zero in older saves.
 export type Catch = { id: number; length: number; mass: number; releasedOn?: number }
-export type Stage =
-  | 'ready'
-  | 'power'
-  | 'flight'
-  | 'sink'
-  | 'bite'
-  | 'reel'
-  | 'rescued'
-  | 'land'
-  | 'caught'
-  | 'lost'
-  | 'ending'
-  | 'ended'
-  | 'escape'
-  | 'escaped'
 export const endings = {
   bait: { title: 'The end', line: 'You were the bait.' },
   escape: { title: 'Secret ending', line: 'You got away.' },
@@ -86,7 +74,6 @@ export const endings = {
   restored: { title: 'All seven united', line: 'The lake is free.' },
 } as const
 export type Ending = keyof typeof endings
-export type Loss = 'Too soon!' | 'Got away!' | 'Line snapped!' | 'Rescued!'
 export const flightTime = 0.88,
   diveTime = 3.45,
   landingTime = 1.6,
@@ -141,11 +128,6 @@ export function readLog(input: string | null): Catch[] {
   return []
 }
 
-// The last landing brings the creature all the way to the dock.
-function nightfall(count: number) {
-  return count < finale.catchNumber ? count : 8
-}
-
 const warnings = [
   '“The birds knew when to leave.”',
   '“My brother drowned last year. That’s him by the cabin.”',
@@ -155,55 +137,52 @@ const warnings = [
   '“It’s holding the other end of your line.”',
 ]
 
-export class Game {
-  stage: Stage = 'ready'
-  elapsed = 0
-  clock = 0
-  power = 0
-  tension = 0
-  progress = 0
-  slack = 0
-  rescue = 0
-  touch = false
-  held = false
+const results: Ending[] = ['bait', 'escape', 'rescue', 'restored']
+
+// The browser owns the persistent log and cosmetic data. Blood owns the live
+// state machine and decides when a swimmer lands, escapes, or joins the crew.
+export class Game extends Simulation {
   paused = false
-  loss: Loss = 'Got away!'
   catch: Catch = { id: 0, length: 0, mass: 0 }
   log: Catch[]
   private dawn: number
-  private lastLanding = -Infinity
-  private attemptedCut = false
-  private playback?: Ending
-  cutAt = 0
   crew: Catch[] = []
+
   constructor(log: Catch[] = [], dawn = 0, escapedAt: number | string | null = null) {
+    super()
     this.log = log
     this.dawn = Number.isSafeInteger(dawn) && dawn >= 0 && dawn <= log.length ? dawn : 0
+    this.u[U.today] = log.length - this.dawn
+    this.f[F.landed_at] = -2
+    for (const c of log) this.u[U.zone_mask] ^= 1 << (c.id % 3)
     if (this.finalCatch) {
       this.catch = log.at(-1)!
-      // Reloading during the last choice or movie must not award an unseen ending.
-      if (escapedAt === 'pending:' + log.length) {
-        this.set('caught')
-        return
+      // Releases after a completed day only affect the next replay.
+      if (escapedAt === 'pending:' + log.length) this.stage = 'caught'
+      else {
+        if (escapedAt === 'rescue:' + log.length) this.crew = this.rescueParty()
+        if (escapedAt === 'restored:' + log.length && this.allFree) this.crew = this.freedCatches
+        this.stage = this.crew.length || String(escapedAt) === String(log.length) ? 'escaped' : 'ended'
       }
-      // A release from the end screen only affects the next replay.
-      if (escapedAt === 'rescue:' + log.length) this.crew = this.rescueParty()
-      if (escapedAt === 'restored:' + log.length && this.allFree) this.crew = this.freedCatches
-      this.set(this.crew.length || String(escapedAt) === String(log.length) ? 'escaped' : 'ended')
     }
+    this.syncLog()
+  }
+  private syncLog() {
+    this.u[U.released] = this.releasedToday.length
+    this.u[U.freed] = this.freedCatches.length
+    this.u[U.last_free] = Number(this.catch.releasedOn !== undefined)
+    this.u[U.crew] = this.crew.length
+    this.advance('Sync')
   }
   get outcome(): Ending | undefined {
-    if (this.stage === 'ended') return 'bait'
-    if (this.stage !== 'escaped') return
-    return this.restoring ? 'restored' : this.crew.length ? 'rescue' : 'escape'
+    return results[this.u[U.outcome] - 1]
   }
-  // The gallery watches an isolated round. The normal Replay ending
-  // button still lets the player make a different choice.
   static watch(ending: Ending, catches: Catch[], crew: Catch[]) {
     const movie = new Game(catches.map((c) => ({ ...c })))
-    movie.set('ending')
-    movie.playback = ending
+    movie.stage = 'ending'
+    movie.u[U.playback] = results.indexOf(ending) + 1
     movie.crew = crew.map((c) => ({ ...c }))
+    movie.syncLog()
     return movie
   }
   get savedEscape() {
@@ -223,27 +202,18 @@ export class Game {
   get allFree() {
     return this.freedCatches.length === finale.catchNumber
   }
-  get lastChoice() {
-    return (
-      this.stage === 'caught' &&
-      this.finalCatch &&
-      this.catch.releasedOn === undefined &&
-      this.freedCatches.length === finale.catchNumber - 1
-    )
-  }
   chooseLast(release: boolean) {
     if (!this.lastChoice || this.paused) return
     if (release) this.releaseSwimmer(this.log.length - 1)
-    this.set('ending')
+    this.advance('Choose')
+    this.loadCrew()
   }
   get restoring() {
     return this.crew.length === finale.catchNumber
   }
-  get surfaceTime() {
-    return finale.surface + (this.restoring ? finale.battle : 0)
-  }
-  get safeTime() {
-    return finale.safe + (this.restoring ? finale.battle + 1.25 : 0)
+  private loadCrew() {
+    const size = this.u[U.crew]
+    this.crew = size === finale.catchNumber ? this.freedCatches : this.releasedToday.slice(0, size)
   }
   private rescueParty() {
     const released = this.releasedToday
@@ -256,33 +226,14 @@ export class Game {
     const released = { ...c, releasedOn: this.dawn }
     this.log[index] = released
     if (this.catch === c && index === this.log.length - 1) this.catch = released
+    this.syncLog()
     return true
   }
   get finished() {
     return this.stage === 'ended' || this.stage === 'escaped'
   }
-  // More time for a thumb to reach the cut control.
-  get cutStart() {
-    return finale.cutStart - (this.touch ? 0.18 : 0)
-  }
-  get cutEnd() {
-    return finale.cutEnd + (this.touch ? 0.22 : 0)
-  }
-  get canCut() {
-    return (
-      this.stage === 'ending' &&
-      !this.playback &&
-      !this.crew.length &&
-      !this.attemptedCut &&
-      this.elapsed >= this.cutStart &&
-      this.elapsed < this.cutEnd
-    )
-  }
   get finalCatch() {
     return this.catchesToday >= finale.catchNumber
-  }
-  get catchesToday() {
-    return this.log.length - this.dawn
   }
   get tankCount() {
     return Math.max(1, Math.ceil(this.log.length / tankSize))
@@ -294,17 +245,6 @@ export class Game {
   get helperId() {
     return (this.catch.id + 1 + (this.catchesToday % 5)) % swimmers.length
   }
-  get help() {
-    if (this.stage === 'rescued') return 1
-    return this.stage === 'reel' && this.catchesToday % 2 === 0 ? clamp((this.elapsed - 0.18) / 1.22) : 0
-  }
-  get dread() {
-    const n = this.catchesToday
-    if (!n || (this.restoring && this.stage === 'escaped')) return 0
-    // Keep changing even if the player immediately dismisses the catch card.
-    const u = clamp((this.clock - this.lastLanding) / 1.8)
-    return mix(nightfall(n - 1), nightfall(n), u * u * (3 - 2 * u))
-  }
   get lastWords() {
     const n = this.catchesToday
     if (this.lastChoice) return '“Let me go. Together we can stop it.”'
@@ -312,53 +252,27 @@ export class Game {
     return warnings[Math.min(n - 2, warnings.length - 1)]
   }
   replayEnding() {
-    if (this.finished) this.set('ending')
+    if (!this.finished) return
+    this.advance('Replay')
+    this.loadCrew()
   }
   newGame() {
     this.log = []
-    this.clock = 0
+    this.f[F.clock] = 0
+    this.u[U.zone_mask] = 0
     this.catch = { id: 0, length: 0, mass: 0 }
     this.newMorning()
   }
   newMorning() {
     this.dawn = this.log.length
-    this.reset()
-    this.lastLanding = -Infinity
-  }
-  get perfect() {
-    return this.power >= 0.68 && this.power <= 0.86
-  }
-  get biteWindow() {
-    return (this.perfect ? 2.45 : 1.75) + (this.touch ? 0.45 : 0)
+    this.crew = []
+    this.advance('Morning')
   }
   get distance() {
     return 4 + this.power * 11
   }
-  get fighting() {
-    return this.stage === 'reel' && this.elapsed % 2.25 > 1.46
-  }
-  private set(stage: Stage) {
-    if (stage === 'ending' || stage === 'ready') {
-      this.crew = stage === 'ready' ? [] : this.allFree ? this.freedCatches : this.rescueParty()
-      this.attemptedCut = false
-      this.cutAt = 0
-    }
-    this.stage = stage
-    this.elapsed = 0
-    this.held = false
-  }
   reset() {
-    if (this.finalCatch) return
-    this.set('ready')
-    this.power = this.tension = this.progress = this.slack = this.rescue = 0
-  }
-  private breakLine() {
-    this.cutAt = this.elapsed
-    this.set('escape')
-  }
-  private lose(reason: Loss) {
-    this.loss = reason
-    this.set('lost')
+    this.advance('Reset')
   }
   tap() {
     if (this.paused) return
@@ -366,121 +280,33 @@ export class Game {
     else this.press()
   }
   press() {
-    if (this.paused || this.held) return
-    switch (this.stage) {
-      case 'ending':
-        // Take only the first press under water. Holding the reel or
-        // repeatedly tapping through the scene cannot guarantee an escape.
-        if (this.elapsed >= finale.underwater && !this.attemptedCut) {
-          if (this.canCut) this.breakLine()
-          this.attemptedCut = true
-        }
-        break
-      case 'ready':
-        this.set('power')
-        this.held = true
-        break
-      case 'sink':
-        if (this.elapsed > 1.5) this.lose('Too soon!')
-        break
-      case 'bite':
-        this.set('reel')
-        this.tension = 0.19
-        this.progress = 0.055
-        this.held = true
-        break
-      case 'reel':
-        this.held = true
-        break
-      case 'lost':
-      case 'caught':
-        this.reset()
-        break
-    }
+    if (!this.paused) this.advance('Press')
   }
   release() {
     if (!this.held) return
-    this.held = false
-    if (this.stage !== 'power') return
-    const zone = Math.min(2, Math.floor(this.power * 3))
-    const id = zone + (this.log.filter((c) => c.id % 3 === zone).length % 2) * 3
+    this.advance('Release')
+    if (this.stage !== 'flight') return
+    const id = this.u[U.swimmer]
     const person = swimmers[id]
-    const scale = this.perfect ? 1.18 : 0.93 + 0.16 * this.power
+    const scale = this.f[F.scale]
     this.catch = {
       id,
       length: Math.round(person.length * scale),
       mass: Math.round(person.mass * scale ** 3),
     }
-    this.set('flight')
   }
   interrupt() {
-    if (this.stage === 'power') this.reset()
-    this.held = false
+    this.advance('Interrupt')
   }
   tick(dt: number) {
     if (this.paused) return
-    this.clock += dt
-    this.elapsed += dt
-    switch (this.stage) {
-      case 'power':
-        this.power = 1 - Math.abs(1 - ((this.elapsed * 0.82) % 2))
-        break
-      case 'flight':
-        if (this.elapsed >= flightTime) this.set('sink')
-        break
-      case 'sink':
-        if (this.elapsed >= diveTime) this.set('bite')
-        break
-      case 'bite':
-        if (this.elapsed >= this.biteWindow) this.lose('Got away!')
-        break
-      case 'reel':
-        if (this.held) {
-          this.tension += dt * (this.fighting ? 0.95 : mix(0.37, 0.45, this.power))
-          this.progress += dt * (this.perfect ? 0.36 : 0.29) * (this.fighting ? 0.45 : 1)
-          this.slack = 0
-        } else {
-          this.tension = clamp(this.tension - dt * 0.83)
-          this.progress = Math.max(0, this.progress - dt * 0.048)
-          this.slack = this.tension === 0 ? this.slack + dt : 0
-        }
-        // A rescuer needs sustained slack to unhook their friend. Reeling
-        // undoes that work, leaving room to ease off during normal pulls.
-        if (this.help === 1) {
-          const pulling = !this.held && this.tension < 0.18
-          this.rescue = clamp(this.rescue + dt * (pulling ? 0.69 : -1.45))
-          if (pulling) this.progress = Math.max(0, this.progress - dt * 0.06)
-        }
-        if (this.rescue >= 1) this.set('rescued')
-        else if (this.tension >= 1) this.lose('Line snapped!')
-        else if (this.slack > 3.1) this.lose('Got away!')
-        else if (this.progress >= 1) {
-          this.progress = 1
-          this.set('land')
-        }
-        break
-      case 'rescued':
-        if (this.elapsed >= rescueTime) this.lose('Rescued!')
-        break
-      case 'caught':
-        if (this.finalCatch && !this.lastChoice && this.elapsed >= finale.warning) this.set('ending')
-        break
-      case 'escape':
-        if (this.elapsed >= this.safeTime) this.set('escaped')
-        break
-      case 'ending':
-        if (this.playback === 'escape' && this.elapsed >= (finale.cutStart + finale.cutEnd) / 2)
-          this.breakLine()
-        else if (this.crew.length && this.elapsed >= finale.rescueCut) this.breakLine()
-        else if (this.elapsed >= finale.finish) this.set('ended')
-        break
-      case 'land':
-        if (this.elapsed >= landingTime) {
-          this.log.push(this.catch)
-          this.lastLanding = this.clock
-          this.set('caught')
-        }
-        break
+    const before = this.stage
+    this.advance('Tick', dt)
+    if (before === this.stage) return
+    if (this.stage === 'caught') {
+      this.log.push(this.catch)
+      this.u[U.zone_mask] ^= 1 << (this.catch.id % 3)
     }
+    if (this.stage === 'ending') this.loadCrew()
   }
 }

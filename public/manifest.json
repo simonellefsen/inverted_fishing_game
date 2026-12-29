@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Fishing Inversion",
-  "short_name": "Fishing Inversion",
+  "name": "Fishing Inversion · Blood + WebAssembly",
+  "short_name": "Fishing Blood",
   "description": "A little 3D fishing game with the roles reversed.",
   "lang": "en",
   "start_url": "/",

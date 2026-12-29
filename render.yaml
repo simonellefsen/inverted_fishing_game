@@ -1,6 +1,7 @@
 services:
   - type: web
-    name: fishing-inversion
+    name: fishing-inversion-blood
+    branch: blood-wasm
     runtime: static
     buildCommand: npm ci --include=dev && npm test && npm run build
     staticPublishPath: ./dist

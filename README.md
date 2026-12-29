@@ -1,4 +1,6 @@
-# Fishing Inversion
+# Fishing Inversion · Blood + WebAssembly
+
+This is the `blood-wasm` comparison branch. Look for the **Blood WASM** badge on the title screen. [The original TypeScript version](https://fishing-inversion.onrender.com/) stays on `main`. Each site has separate saves and gallery unlocks. For a fair comparison, try the same cast and release choices on each site.
 
 You’re a fish with a bucket hat, a sunny spot on the dock, and a very sharp hook. Six people are swimming in the lake.
 
@@ -6,7 +8,7 @@ You’re a fish with a bucket hat, a sunny spot on the dock, and a very sharp ho
 
 ## Play
 
-[Play Fishing Inversion in your browser](https://fishing-inversion.onrender.com/)
+[Play the Blood version](https://fishing-inversion-blood.onrender.com/)
 
 The main menu opens on a sunny dock. Pick **New game** to start with an empty tank. If you have a catch log, the game asks before clearing it. **Continue** resumes a paused round or loads your last save. **Endings gallery** shows how many endings you’ve discovered.
 
@@ -14,7 +16,7 @@ Catches, releases, new mornings and endings save automatically in this browser w
 
 ### Add to Home Screen
 
-Open the [live game](https://fishing-inversion.onrender.com/) online and choose **Add to Home Screen**. You’ll get an install prompt or instructions for your browser.
+Open the [Blood version](https://fishing-inversion-blood.onrender.com/) online and choose **Add to Home Screen**. You’ll get an install prompt or instructions for your browser.
 
 - **iPhone and iPad** — In Safari, tap **Share**, then **Add to Home Screen**. Turn on **Open as Web App** if shown, then tap **Add**. [Apple’s guide](https://support.apple.com/guide/iphone/iphea86e5236/ios)
 - **Android** — In Chrome, tap **Install** when prompted. You can also use Chrome’s menu and look for **Install and create shortcut** or **Add to Home screen**. [Google’s guide](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=en)
@@ -53,7 +55,7 @@ Discoveries survive new games, new mornings and reloads in the same browser when
 
 ## Run locally
 
-Use Node.js 24 and a browser with WebGL 2 enabled.
+Use Node.js 24 and a browser with WebGL 2 and WebAssembly enabled.
 
 ```sh
 npm ci
@@ -62,9 +64,20 @@ npm run dev
 
 Open the local address printed by Vite. To make a portable copy, run `npm run build` and open **dist/index.html** directly in a browser. The HTML includes the game, fonts, icon, and license notices. For installation and offline testing, serve the whole build with `npm run preview` on localhost or publish `dist` at the root of an HTTPS site. The service worker runs only in production builds.
 
+## Rebuild the Blood engine
+
+The [Blood simulation](engine/game.blood) runs every frame. [The TypeScript bridge](src/simulation.ts) passes a fixed-size round state to its `advance` export. The menu, live round and gallery keep independent state. [The game adapter](src/game.ts) supplies swimmer data, names and the persistent catch log. Three.js draws the same scenes as the original release.
+
+The compiled module and its memory layout are checked into [engine.generated.ts](src/engine.generated.ts). Vite embeds them in the portable game. Normal builds verify the source fingerprint and run the game tests against the embedded WebAssembly. A compiler is only needed to change the simulation.
+
+1. Put [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26), a wasm32-capable Clang and `wasm-ld` on your PATH.
+2. Run `npm run blood` to test, check, lint and compile for `wasm32-unknown-unknown`. The [build script](scripts/blood.mjs) reads the compiler's C header for field offsets and enum values. It leaves the raw module and header in `output/blood/`.
+3. Run `npm test`, `npm run check` and `npm run build`. Commit the updated source and generated module together.
+4. In a checkout with the original Git history, run `npm run compare` to replay the same inputs through the original engine at `aed9163` and this one. It compares all four outcomes with touch and hold controls at 30, 60 and 120 Hz.
+
 ## Host on Render
 
-[Deploy Fishing Inversion to Render](https://render.com/deploy?repo=https://github.com/simonellefsen/inverted_fishing_game)
+Deploy this branch as a separate static site named `fishing-inversion-blood`. Keep the original site on `main`.
 
 The [Blueprint](render.yaml) builds one static site. It runs the unit tests before building and publishes only `dist`. Automatic redeployment is off. Review the proposed service in Render before creating it. See [Render’s deployment guide](https://render.com/docs/deploy-to-render) for details.
 
@@ -72,7 +85,7 @@ The [Blueprint](render.yaml) builds one static site. It runs the unit tests befo
 
 The game uses TypeScript, Three.js, Web Audio, and Vite. The characters, scenery and water shaders are generated in the browser. [Web Audio](src/audio.ts) mixes synthesized cues with [four short casting and water effects](src/sounds) created with Sound, edited and bundled in the HTML for offline play. The [transcribed brief](docs/assets/screenshot-transcript.md) is preserved separately.
 
-- [Game rules](src/game.ts) control cast strength, bite timing, line tension, and catches.
+- [Blood game rules](engine/game.blood) control cast strength, bite timing, line tension, catches, rescues, lake progression and endings.
 - [The dock scene](src/surface.ts) and [underwater scene](src/depths.ts) share a renderer and use separate cameras.
 - [Atmosphere](src/atmosphere.ts) and [lake encounters](src/haunting.ts) follow the same catch progression as the angler and sound effects.
 - [The ending](src/finale.ts) moves the angler and the creature’s line between scenes. The camera, effects and controls follow the same [game clock](src/game.ts).

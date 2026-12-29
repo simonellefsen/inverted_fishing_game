@@ -1599,3 +1599,41 @@ blockquote {
     margin-top: 0;
   }
 }
+
+/* Only the comparison build carries this marker, and only on the title screen. */
+#engineTag {
+  display: none;
+}
+.menu:not(.watching) #engineTag {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 2px solid #fff4d9a8;
+  border-radius: 20px;
+  color: var(--cream);
+  background: #132f40f0;
+  box-shadow: 0 3px 0 #12324533;
+  font:
+    600 16px/1 'Fredoka',
+    sans-serif;
+}
+#engineTag svg {
+  width: 15px;
+}
+#engineTag span {
+  color: var(--gold);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+@media (max-aspect-ratio: 1/1) {
+  .menu:not(.watching) #engineTag {
+    position: absolute;
+    top: min(45.94vw, 22.72dvh);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}

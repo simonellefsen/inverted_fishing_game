@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { Game as New } from '../src/game.ts'
+
+// Compare against the exact TypeScript release deployed when the branch split.
+// This runs locally in a full Git checkout, outside the Render build.
+const baseline = 'aed91631f4fc4cb89de8070a7cfac40c6cd3ff8d'
+mkdirSync('output/baseline', { recursive: true })
+for (const file of ['game.ts', 'math.ts']) {
+  writeFileSync('output/baseline/' + file, execFileSync('git', ['show', baseline + ':src/' + file]))
+}
+const { Game: Old } = await import('../output/baseline/game.ts')
+let steps = 0
+let catches = 0
+let results = []
+const keys =
+  'clock elapsed stage power tension slack rescue dread distance perfect biteWindow held fighting help cutStart cutEnd canCut progress loss cutAt safeTime surfaceTime catchesToday finished outcome finalCatch allFree lastChoice savedEscape restoring helperId lastWords'.split(
+    ' ',
+  )
+for (const hz of [30, 60, 120])
+  for (const touch of [false, true])
+    for (const outcome of ['bait', 'escape', 'rescue', 'restored']) {
+      const a = new Old(),
+        b = new New()
+      a.touch = b.touch = touch
+      const call = (action, ...args) => {
+        const x = a[action](...args)
+        const y = b[action](...args)
+        assert.deepEqual(x, y)
+        steps++
+        for (const k of keys)
+          if (a[k] !== b[k] && !(typeof a[k] === 'number' && Math.abs(a[k] - b[k]) < 1e-12))
+            throw Error(
+              JSON.stringify({
+                k,
+                a: a[k],
+                b: b[k],
+                stage: a.stage,
+                action,
+                args,
+                hz,
+                touch,
+                outcome,
+                steps,
+              }),
+            )
+        if (action !== 'tick' || a.elapsed === 0) {
+          for (const k of ['log', 'crew', 'catch']) assert.deepEqual(a[k], b[k])
+        }
+      }
+      const dt = 1 / hz
+      const next = () => call('tick', dt)
+      const until = (stage, n = 20 * hz) => {
+        while (a.stage !== stage && --n) next()
+        assert.equal(a.stage, stage)
+      }
+      const press = touch ? 'tap' : 'press'
+      const release = touch ? 'tap' : 'release'
+      for (let n = 0; n < 7; n++) {
+        if (a.stage === 'caught') call(press)
+        call(press)
+        call('tick', [0.11, 0.26, 0.41, 0.62, 0.728, 0.82, 0.95][n] / 0.82)
+        call(release)
+        until('bite')
+        call(press)
+        let remaining = 12 * hz
+        while (a.stage === 'reel' && --remaining) {
+          if (a.held && (a.fighting || a.tension > 0.66)) call(release)
+          else if (!a.held && !a.fighting && a.tension < 0.3) call(press)
+          next()
+        }
+        assert.equal(a.stage, 'land')
+        until('caught')
+        catches++
+        if ((outcome === 'rescue' && n < 3) || (outcome === 'restored' && n < 6))
+          call('releaseSwimmer', n)
+      }
+      if (outcome === 'restored') call('chooseLast', true)
+      until('ending')
+      if (outcome === 'escape') {
+        while (!a.canCut && a.stage === 'ending') next()
+        call(press)
+      }
+      until(outcome === 'bait' ? 'ended' : 'escaped', 30 * hz)
+      assert.equal(b.outcome, outcome)
+      results.push(b.outcome)
+      call('newMorning')
+      call('newGame')
+    }
+console.log({ steps, catches, rounds: results.length, endings: [...new Set(results)] })
