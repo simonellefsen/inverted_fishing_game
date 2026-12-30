@@ -104,6 +104,12 @@
             </svg>
             Continue <small id="saveInfo">No save yet</small>
           </button>
+          <button id="menuFish" class="navbutton" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 5h7v6H3zM14 5h7v6h-7zM3 15h7v5H3zM14 15h7v5h-7z" />
+            </svg>
+            Collection <small id="fishCount"></small>
+          </button>
           <button id="menuGallery" class="navbutton" aria-haspopup="dialog">
             <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#filmstrip" /></svg>
             Endings gallery <small id="galleryCount"></small>
@@ -124,8 +130,8 @@
       >
         <h2 id="confirmTitle">Start a new game?</h2>
         <p id="replaceInfo">
-          This clears your catch log and starts a fresh day. Your unlocked endings will stay in the
-          gallery.
+          This clears your catch log and starts a fresh day. Your collection and unlocked endings will
+          stay.
         </p>
         <form method="dialog">
           <button class="navbutton" autofocus>Cancel</button>
@@ -256,6 +262,23 @@
       </section>
       <div id="announcement" class="sr" role="status" aria-live="polite"></div>
 
+      <dialog id="albumFish" aria-label="Swimmer collection">
+        <button id="closeFish" aria-label="Close collection" autofocus>×</button>
+        <section id="fishGrid">
+          <h2>Collection</h2>
+          <p id="fishProgress"></p>
+          <div id="portraits"></div>
+          <p id="fishNote"></p>
+        </section>
+        <section id="profile" hidden>
+          <button id="allFish">‹ Collection</button>
+          <div id="model" aria-hidden="true"></div>
+          <h2 id="fishName"></h2>
+          <p id="profession"></p>
+          <p id="fishQuote"></p>
+          <p id="record"></p>
+        </section>
+      </dialog>
       <dialog id="gallery" aria-label="Endings gallery">
         <section id="album">
           <button id="closeGallery" aria-label="Close endings gallery" autofocus>×</button>
@@ -338,6 +361,7 @@
         </section>
         <section id="journal" hidden>
           <p id="stats"></p>
+          <button id="tankFish" aria-haspopup="dialog">View collection ›</button>
           <div id="collection">
             <section id="aquarium">
               <div id="glass" aria-label="Glass tank with the swimmers still in captivity"></div>

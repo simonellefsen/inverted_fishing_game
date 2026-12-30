@@ -1,3 +1,4 @@
+import { swimmerAlbum } from './album'
 import { benchmark } from './benchmark'
 import './style.css'
 import * as T from 'three'
@@ -50,6 +51,7 @@ const game = saved ?? new Game()
 let hasSave = !!saved
 let sessionOnly = false
 function checkpoint() {
+  album.discover(game.log)
   sessionOnly = !saveGame(game)
   return !sessionOnly
 }
@@ -72,11 +74,12 @@ renderer.shadowMap.type = T.PCFShadowMap
 const dock = surface(renderer)
 const underwater = depths(dock.fish)
 const glass = el('glass')
+const model = el('model')
 let inspecting = false,
   page = 0,
   tankTime = 0
 function resize() {
-  const host = inspecting ? glass : view
+  const host = canvas.parentElement!
   const width = host.clientWidth,
     height = host.clientHeight
   if (!width || !height) return
@@ -94,6 +97,9 @@ resize()
 const observer = new ResizeObserver(resize)
 observer.observe(view)
 observer.observe(glass)
+observer.observe(model)
+const album = swimmerAlbum(renderer, resize)
+album.discover(game.log)
 window.addEventListener('resize', resize)
 const gallery = endingGallery(game, sound, renderWorld, canvas, mute)
 const preview = new Game()
@@ -363,7 +369,7 @@ for (const button of [cast, el('cut')])
   })
 window.addEventListener('contextmenu', (e) => e.preventDefault())
 window.addEventListener('keydown', (e) => {
-  if (perf.active || e.repeat || e.ctrlKey || e.altKey || e.metaKey || panel.open) return
+  if (album.active || perf.active || e.repeat || e.ctrlKey || e.altKey || e.metaKey || panel.open) return
   if (gallery.active) {
     if (e.code === 'KeyG') gallery.back()
     if (e.code === 'KeyM') gallery.mute()
@@ -579,6 +585,10 @@ let previous = performance.now()
 function draw(now: number) {
   const dt = Math.max(0, Math.min(0.1, (now - previous) / 1000))
   previous = now
+  if (album.active) {
+    album.draw(dt)
+    return
+  }
   if (perf.active) {
     perf.draw(now)
     return

@@ -47,7 +47,11 @@ Each catch changes the lake. The sun sets over the first six catches. Land a sev
 
 You can pause the ending using the pause button or **Esc**. Choose **Replay ending** to try again or **Start a new morning** to return to daylight and keep your catch log. After completing a day, **Continue** opens the most recent end screen.
 
-### Meet the swimmers
+### Swimmer collection
+
+Open **Collection** on the main menu or **View collection** in the catch tank. Each silhouette turns into a portrait when you land that swimmer. Tap a portrait to see the animated swimmer, their profession, a line of dialogue and the measurements of your longest catch. Seeing a helper in the water leaves their portrait locked.
+
+The collection automatically includes existing catches, even released ones. Releasing swimmers and starting a new game keep your discoveries. The collection is saved in this browser alongside the endings gallery when local storage is available.
 
 Short, medium and long casts each reach four swimmers. Land another catch at the same distance to meet the next one. Your catch log tracks all twelve across mornings.
 
