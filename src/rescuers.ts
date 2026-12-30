@@ -1,3 +1,4 @@
+import { motion } from './simulation'
 import * as T from 'three'
 import { fade } from './atmosphere'
 import { type Catch, finale, rescueCrewSize } from './game'
@@ -107,20 +108,11 @@ export function rescuers(rig: T.Group, fish: T.Group) {
     people.forEach((person, i) => {
       person.root.visible = i < crew.length
       if (!person.root.visible) return
-      const phase = i * 1.86
-      const rise = fade(age, 0.86 + i * 0.22, 1.59 + i * 0.22)
+      const frame = motion.crew(i, t, age, Number(together))
       person.root.scale.setScalar(0.49)
-      // A broad arc with the middle swimmer nearest the camera.
-      const side = i - 3
-      const x = together ? 0.31 + side * 0.73 : [0.01, 1.52, 2.55][i]
-      const z = together ? -1.84 - side * side * 0.235 : [-0.24, 0.1, -1.02][i]
-      person.root.position.set(
-        x + 0.05 * cos(t * 1.6 + phase),
-        (together ? -0.02 : -0.065) + 0.037 * sin(t * 3 + phase) - 0.58 * (1 - rise),
-        z + 0.07 * cos(t + phase),
-      )
-      person.root.rotation.set(0, together ? -0.16 * side : 0.35 - i * 0.44, 0.16 * sin(t * 2 + phase))
-      person.pose(crew[i].id, t * 0.58 + phase, 0)
+      person.root.position.set(frame.x, frame.y, frame.z)
+      person.root.rotation.set(0, frame.yaw, frame.roll)
+      person.pose(crew[i].id, frame.phase, 0)
     })
   }
   return { root, people, dive, surface }

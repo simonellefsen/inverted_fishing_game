@@ -1,5 +1,7 @@
+import { outfits } from './outfits'
+import { motion } from './simulation'
 import * as T from 'three'
-import { ball, box, curve, flat, group, PI, rod, ring, sin, cos, v } from './shape'
+import { ball, box, curve, flat, group, PI, rod, ring, sin, v } from './shape'
 import { swimmers } from './game'
 
 export function swimmer(parent: T.Object3D) {
@@ -69,39 +71,30 @@ export function swimmer(parent: T.Object3D) {
   }
   const vest = box(root, shorts, 0, -0.208, 0, 0.395, 0.13, 0.255, 0.057)
   vest.rotation.y = 0.02
+  const dress = outfits(
+    head,
+    root,
+    legs.map(({ knee }) => knee),
+  )
   function pose(id: number, t: number, panic: number, dangling = false, still = 0) {
     const person = swimmers[id]
+    dress(person.job, person.fin)
     skin.color.set(person.skin)
     shirt.color.set(person.shirt)
     hair.color.set(person.hair)
-    bun.visible = id % 2 === 1
-    moustache.visible = id === 2 || id === 4
-    mouth.scale.y = 0.051 + panic * (0.021 + 0.021 * sin(t * 13))
-    head.rotation.z = sin(t * 4.8) * 0.104
-    head.rotation.x = -panic * 0.25
-    head.rotation.y = 0.16 * sin(t * 3.1)
-    head.rotation.z *= 1 - still
-    head.rotation.x *= 1 - still
-    head.rotation.y *= 1 - still
-    for (const { arm, elbow, s } of arms) {
-      arm.rotation.z = s * ((dangling ? 1.26 : 1.88) + 0.64 * sin(t * 6.92 + s * 1.6) + 0.27 * panic)
-      arm.rotation.x = 0.43 * sin(t * 8 + s)
-      elbow.rotation.z = s * (0.76 + 0.38 * sin(t * 7.45 + s))
-      elbow.rotation.x = 0.25 + 0.42 * sin(t * 4 + s)
-      arm.rotation.z = arm.rotation.z * (1 - still) + s * 0.27 * still
-      arm.rotation.x *= 1 - still
-      elbow.rotation.z *= 1 - still
-      elbow.rotation.x *= 1 - still
-    }
-    for (const { thigh, knee, s } of legs) {
-      thigh.rotation.x = -0.19 + s * 0.6 * sin(t * 7.85)
-      thigh.rotation.z = s * (0.25 + 0.21 * panic + 0.17 * cos(t * 6.81 + s))
-      knee.rotation.x = 0.49 + 0.46 * cos(t * 7.85 + s)
-      knee.rotation.z = s * 0.2
-      thigh.rotation.x *= 1 - still
-      thigh.rotation.z = thigh.rotation.z * (1 - still) + s * 0.09 * still
-      knee.rotation.x *= 1 - still
-      knee.rotation.z *= 1 - still
+    bun.visible = id % 2 === 1 && !person.fin
+    moustache.visible = id === 2 || id === 4 || id === 6 || id === 8
+    const face = motion.head(t, panic, still)
+    mouth.scale.y = face.mouth
+    head.rotation.set(face.pitch, face.yaw, face.roll)
+    for (let i = 0; i < arms.length; i++) {
+      const { arm, elbow, s } = arms[i]
+      const { thigh, knee } = legs[i]
+      const limb = motion.limb(t, panic, Number(dangling), still, s)
+      arm.rotation.set(limb.arm_x, 0, limb.arm_z)
+      elbow.rotation.set(limb.elbow_x, 0, limb.elbow_z)
+      thigh.rotation.set(limb.thigh_x, 0, limb.thigh_z)
+      knee.rotation.set(limb.knee_x, 0, limb.knee_z)
     }
   }
   // Blend a waving arm into a reaching pose. Return its palm in world
@@ -119,20 +112,11 @@ export function swimmer(parent: T.Object3D) {
   function gripHook(point: T.Vector3) {
     const { arm, elbow } = arms[1]
     const goal = root.worldToLocal(point.clone()).sub(arm.position)
-    const length = T.MathUtils.clamp(goal.length(), 0.05, 0.61)
-    const aim = goal.normalize()
-    const along = (0.306 ** 2 - 0.305 ** 2 + length ** 2) / (2 * length)
-    const bend = v(aim.y, -aim.x, 0).normalize()
-    const joint = aim
-      .clone()
-      .multiplyScalar(along)
-      .addScaledVector(bend, Math.sqrt(Math.max(0, 0.306 ** 2 - along ** 2)))
+    const p = motion.grip(goal.x, goal.y, goal.z)
+    const joint = v(p.jx, p.jy, p.jz)
     const down = v(0, -1, 0)
     arm.quaternion.setFromUnitVectors(down, joint.clone().normalize())
-    const forearm = aim
-      .multiplyScalar(length)
-      .sub(joint)
-      .applyQuaternion(arm.quaternion.clone().invert())
+    const forearm = v(p.fx, p.fy, p.fz).applyQuaternion(arm.quaternion.clone().invert())
     elbow.quaternion.setFromUnitVectors(down, forearm.normalize())
   }
   return { root, pose, head, reach, gripHook, arms, legs }

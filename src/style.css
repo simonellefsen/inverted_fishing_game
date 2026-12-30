@@ -825,6 +825,7 @@ blockquote {
   aspect-ratio: 1.78;
   overflow: hidden;
 }
+#view canvas,
 #glass canvas {
   width: 100% !important;
   height: 100% !important;
@@ -1636,4 +1637,86 @@ blockquote {
     left: 50%;
     transform: translateX(-50%);
   }
+}
+
+#engineTag::before {
+  content: '';
+  position: absolute;
+  inset: -9px 0;
+}
+#engineTag svg:last-child {
+  width: 18px;
+  margin-left: 4px;
+}
+#game.testing > :not(#view, #benchmark) {
+  display: none !important;
+}
+#benchmark {
+  font-size: 17px;
+}
+#benchmark h2 {
+  margin: 8px 0 12px;
+}
+#benchNote {
+  font-size: 16px;
+}
+#benchResults {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  gap: 7px 12px;
+  font-size: 16px;
+}
+#benchResults dd {
+  font-weight: 600;
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#benchResults dt:nth-child(7),
+#benchResults dd:nth-child(8) {
+  border-top: 1px solid #132f4033;
+  padding-top: 8px;
+}
+#benchmark button {
+  width: 100%;
+  margin: 12px auto 0;
+}
+#benchmark.running {
+  margin: max(20px, env(safe-area-inset-top)) auto 0;
+  padding: 0;
+  overflow: hidden;
+  background: #102e40eb;
+  border: 2px solid #fff4d980;
+  color: var(--cream);
+  box-shadow: 0 3px 8px #0003;
+}
+#benchmark.running::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+#benchLive {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 9px 9px 19px;
+}
+#benchmark #benchCancel {
+  margin: 0;
+  width: auto;
+  height: 44px;
+  background: var(--cream);
+  color: var(--ink);
+  border-radius: 24px;
+  font-size: 17px;
+}
+#benchProgress {
+  display: block;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: var(--gold);
+  transform-origin: left;
 }

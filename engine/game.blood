@@ -173,7 +173,7 @@ priv fn describe(mut s: Round) {
         s.safe_time += r.battle + 1.25
     }
     s.distance = 4.0 + s.power * 11.0
-    s.helper = (s.swimmer + 1 + s.today % 5) % 6
+    s.helper = (s.swimmer + 6 + s.today % 5) % 12
     s.quote = if s.today < 2 { 0 } else { std.num.min(s.today - 1, 6) }
     s.last = flag(s.today >= r.catch_number)
     s.restoring = flag(s.crew == r.catch_number)
@@ -263,9 +263,10 @@ priv fn release(mut s: Round) {
     if s.held == 0 { return }
     s.held = 0
     if s.stage != .Power { return }
-    // One parity bit per casting zone rotates its two swimmers.
+    // Alternate the original residents with the new trades in each zone.
     let zone: u32 = if s.power * 3.0 < 1.0 { 0 } else if s.power * 3.0 < 2.0 { 1 } else { 2 }
-    s.swimmer = zone + ((s.zone_mask >> zone) & 1) * 3
+    let rotation = s.zone_mask >> zone
+    s.swimmer = zone + (rotation & 1) * 6 + ((rotation >> 3) & 1) * 3
     let scale = if perfect(s) { 1.18 } else { 0.93 + 0.16 * s.power }
     let entry = measure(s.swimmer, scale)
     s.length = entry.length

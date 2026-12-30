@@ -13,9 +13,7 @@ export function smooth(x: number) {
   x = clamp(x)
   return x * x * (3 - 2 * x)
 }
-export function random(seed: number) {
-  return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-}
+export { random } from './simulation'
 
 const paints = new Map<string, T.Material>()
 export function paint(p: Paint) {

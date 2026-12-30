@@ -1,3 +1,4 @@
+import { motion } from './simulation'
 import * as T from 'three'
 import {
   bake,
@@ -277,17 +278,17 @@ export function depths(angler: Quarry) {
     for (const other of others) other.root.visible = !ending
     if (ending) {
       const { root, gape, upper, lower, maw } = monster
-      const entry = fade(elapsed, finale.underwater - 0.24, finale.underwater + 0.86)
       const assisted = game.crew.length > 0
-      const drag = fade(elapsed, finale.underwater + 0.69, finale.lunge + 0.15) * (assisted ? 0.55 : 1)
-      const rush = fade(elapsed, finale.lunge, finale.snap)
-      const recoil = fade(age, 0, 0.43)
-      const formation = together ? fade(age, 0.12, 1.58) : 0
-      const defeat = together ? fade(age, 2.1, finale.defeat) : 0
-      const flee = fade(age, together ? finale.battle : 0.44, game.surfaceTime)
-      const miss = fade(age, 0.57, 1.04) * (1 - fade(age, 1.06, 1.86))
-      const clampDown = fade(elapsed, finale.snap - 0.16, finale.snap) + 0.8 * (together ? defeat : miss)
-      const open = fade(elapsed, finale.underwater + 1.6, finale.lunge) + 0.67 * recoil
+      const path = motion.pursuit(
+        elapsed,
+        age,
+        t,
+        narrow,
+        Number(assisted),
+        Number(together),
+        game.surfaceTime,
+      )
+      const { drag, rush, formation, defeat, flee, miss, closure: clampDown, open } = path
       const scale = root.scale.x
       // The teeth start on either side of the line, then close around it.
       gape.scale.y = 1
@@ -300,23 +301,11 @@ export function depths(angler: Quarry) {
       angler.attach(scene, size)
       const { fish, cap } = angler
       cap.visible = false
-      fish.position.set(
-        -0.62 * narrow + 0.14 * sin(t * 4),
-        mix(2.42, 0.05, entry) + 0.084 * sin(t * 6),
-        0.34,
-      )
+      fish.position.set(path.x, path.y, 0.34)
       fish.position.lerp(jaws.clone().add(v(-0.48 * size, 0.22, 0.72)), drag)
-      fish.rotation.set(
-        0.28 * sin(t * 8),
-        -0.66 + 0.23 * sin(t * 6),
-        -0.84 + 0.6 * entry + 0.19 * sin(t * 12) - 0.58 * drag,
-      )
+      fish.rotation.set(path.pitch, path.yaw, path.roll)
       if (escaping) {
-        fish.position.x -= 0.5 * narrow * recoil * (1 - flee)
-        fish.position.z += flee * 1.35
-        fish.position.y += 0.31 * recoil + 1.92 * flee + 3.46 * flee ** 6
-        fish.rotation.z += 0.57 * recoil + 0.87 * flee + 0.11 * sin(t * 16) * flee
-        fish.rotation.y -= 0.31 * recoil
+        fish.position.add(v(path.dx, path.dy, path.dz))
         fish.scale.multiplyScalar(1 + 0.25 * flee)
         if (together) {
           // A clear view of all seven swimmers as they draw the net tight.
@@ -341,7 +330,7 @@ export function depths(angler: Quarry) {
         angler.friends.dive(game.crew, t, elapsed, age, angler.cutPoint)
         const arrival = fade(elapsed, finale.underwater, finale.rescueCut - 0.26)
         camera.position.z += Math.max(0.58, 4.95 / aspect - camera.position.z) * arrival
-        camera.position.x -= 0.28 * arrival + 0.28 * recoil * narrow
+        camera.position.x -= 0.28 * arrival + 0.28 * path.recoil * narrow
         light.intensity += 1.74 * arrival
       }
       camera.position.y -= 1.09 * scale * drag * (1 - rush)
@@ -364,10 +353,22 @@ export function depths(angler: Quarry) {
       })
       return
     }
-    const x = (0.5 + (1 - dip) * 0.71) * narrow + 0.075 * sin(t * 2.9) + 0.64 * help - 0.22 * game.rescue
-    const y = 2.76 - 1.955 * dip + (bite ? -0.31 + 0.095 * sin(elapsed * 13) : 0) + 0.34 * progress
-    const freed = saved ? fade(elapsed, 0, 0.78) : 0
-    hook.position.set(x, y + 3.8 * freed, 0)
+    const swim = motion.swim(
+      t,
+      elapsed,
+      dip,
+      narrow,
+      help,
+      game.rescue,
+      progress,
+      Number(bite),
+      away,
+      grip,
+      reach,
+      saved ? fade(elapsed, 0, 0.78) : 0,
+    )
+    const { hook_x: x, hook_y: y } = swim
+    hook.position.set(x, y, 0)
     hook.rotation.y = t * 1.2
     hook.scale.setScalar(1 + night * 0.14)
     hook.rotation.z = 0.123 * sin(t * 3)
@@ -375,28 +376,15 @@ export function depths(angler: Quarry) {
     lamp.position.set(x, hook.position.y - 0.19, 0.28)
     lamp.intensity = (bite ? 2.54 : 0.79) + 0.39 * sin(t * 5)
     const panic = reeling || bite ? 1 : dip
-    victim.root.position.set(
-      mix(-1.28 * narrow, x - 0.48, reach),
-      -0.19 + 0.084 * sin(t * 3) + progress * 0.32,
-      0,
-    )
-    victim.root.rotation.z = 0.12 + 0.21 * sin(t * 3.38) + 0.31 * (1 - dip)
-    victim.root.rotation.y = 0.4 + 0.2 * sin(t * 3)
-    victim.root.position.x -= away * 2.35
-    victim.root.position.y -= away * 1.23
-    victim.root.position.z = -away * 3.1
-    victim.root.rotation.z += 0.19 * grip + 0.66 * away
+    victim.root.position.set(swim.x, swim.y, swim.z)
+    victim.root.rotation.set(0, swim.yaw, swim.roll)
     victim.pose(game.swimmerId, t, panic, reeling)
     if (reeling) victim.gripHook(v(x, y - 0.56 * hook.scale.y, 0.055))
     if (helper.root.visible) {
       // A second swimmer dives in from the left, takes the free hand
       // and tows both swimmers out together if the line goes slack.
       helper.pose(game.helperId, t + 0.78, 1)
-      helper.root.rotation.set(
-        0,
-        0.26,
-        -0.98 * (1 - help) - 0.25 * help + 0.17 * sin(t * 5) + 1.19 * away,
-      )
+      helper.root.rotation.set(0, 0.26, swim.helper_roll)
       helper.root.position.set(0, 0, 0)
       const join = victim.reach(-1, grip).sub(helper.reach(1, grip))
       helper.root.position.set(-4.4, -0.78, -1.16).lerp(join, help)

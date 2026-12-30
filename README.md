@@ -2,7 +2,7 @@
 
 Blood runs the fishing simulation in WebAssembly. Look for the **Blood WASM** badge on the title screen.
 
-You’re a fish with a bucket hat, a sunny spot on the dock, and a very sharp hook. Six people are swimming in the lake.
+You’re a fish with a bucket hat, a sunny spot on the dock, and a very sharp hook. Twelve people are swimming in the lake.
 
 ![A grinning orange angler beside a glass tank on a sunny dock](docs/assets/dock.png)
 
@@ -47,6 +47,22 @@ Each catch changes the lake. The sun sets over the first six catches. Land a sev
 
 You can pause the ending using the pause button or **Esc**. Choose **Replay ending** to try again or **Start a new morning** to return to daylight and keep your catch log. After completing a day, **Continue** opens the most recent end screen.
 
+### Meet the swimmers
+
+Short, medium and long casts each reach four swimmers. Land another catch at the same distance to meet the next one. Your catch log tracks all twelve across mornings.
+
+Look for Gil the businessman in his tie, Pearl the nurse with her stethoscope, Finn the firefighter in his helmet, Marina the athlete with her medal, Ray the engineer in his hard hat and Professor Coral in her mortarboard. Watch their cheek fins and split flippers when they swim in to help.
+
+### Benchmark your phone
+
+Tap **Blood WASM Test** on the title screen or **Pause → Performance test** during play. Tap **Run test** and keep the game visible in one orientation for 16 seconds. After a one-second warmup, the [benchmark](src/benchmark.ts) runs five seconds each on the dock, underwater and reeling. It uses separate games, so your catches and unlocks stay intact.
+
+- **FPS** shows how many frames the browser delivered per second overall and in each scene. Higher is smoother, up to your screen or browser limit.
+- **95th percentile frame** shows how long 95% of frame intervals took or less. Lower is better. **Frames over 50 ms** counts longer stalls.
+- **Update + render** measures average time spent updating the scene and submitting drawing commands per frame. GPU work can finish later.
+
+Run twice in the same orientation and power mode. The game remembers the previous average FPS for that render size on this device when browser storage is available.
+
 ### Endings gallery
 
 Choose **Endings gallery** on the main menu, tap the filmstrip while playing, or press **G**. Each ending you’ve seen has a picture and a play button. The other cards stay locked and reveal no details. Pick a card to watch its full scene automatically. Pause, mute or choose **Watch again** during playback. Use **Gallery** or **Esc** to go back, then close the gallery to resume your game.
@@ -57,7 +73,7 @@ Discoveries survive new games, new mornings and reloads in the same browser when
 
 ## 2. How our game is built
 
-This is the actual architecture of Fishing Inversion. The Blood compiler turns the game rules into WebAssembly (WASM). Vite turns TypeScript into JavaScript and bundles both parts into a single HTML file. The game runs on your device, even when you play offline.
+This is the actual architecture of Fishing Inversion. The Blood compiler turns the game rules and scene calculations into WebAssembly (WASM). Vite turns TypeScript into JavaScript and bundles both parts into a single HTML file. The game runs on your device, even when you play offline.
 
 ```mermaid
 flowchart TD
@@ -72,9 +88,9 @@ flowchart TD
     subgraph Browser[" "]
         P --> G
         P --> H
-        G["⚙️ WASM engine<br/>Fishing, lake and endings"]
+        G["⚙️ WASM engine<br/>Fishing, lake and endings<br/>Physics, motion and scenery"]
         H["🎮 JavaScript<br/>Controls, sound and saves"]
-        G <-->|Inputs and game state| H
+        G <-->|Inputs, state and poses| H
         H --> I["Three.js and WebGL<br/>3D rendering"]
         I --> J["📱 Your screen"]
     end
@@ -90,6 +106,8 @@ flowchart TD
 **What happens when you cast?** The first tap starts charging. The [browser controls](src/main.ts) send that tap through the [TypeScript bridge](src/simulation.ts) to Blood’s `advance` function. On each frame, JavaScript passes the elapsed time. On the second tap, [Blood](engine/game.blood) uses the current power to select a swimmer, calculate the cast distance and start the lure’s flight.
 
 JavaScript reads the results directly from WebAssembly memory. Three.js draws the cast and Web Audio plays the splash when the lure lands. The [catch log](engine/journal.blood) lives in that same memory during play. The browser [saves a copy](src/save.ts) on your device so you can continue later. Each gallery replay has its own memory, so watching an ending leaves the live game untouched.
+
+**How does the lake move?** Blood computes [cast arcs and the creature’s pull](engine/physics.blood), [swimming, arm reaches and facial animation](engine/motion.blood), and [seeded scenery and spray trajectories](engine/scenery.blood). The bridge reads poses from reusable WASM memory and batches random values and droplet positions. TypeScript applies those poses to Three.js models, builds the [outfits](src/outfits.ts) and handles camera composition, visual blending and water shaders.
 
 ## 3. Run locally
 
@@ -109,7 +127,7 @@ The compiled module and its memory layout are checked into [engine.generated.ts]
 1. Put [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26), a wasm32-capable Clang and `wasm-ld` on your PATH.
 2. Run `npm run blood` to test, check, lint and compile for `wasm32-unknown-unknown`. The [build script](scripts/blood.mjs) reads the compiler's C header for field offsets and enum values. It leaves the raw module and header in `output/blood/`.
 3. Run `npm test`, `npm run check` and `npm run build`. Commit the updated source and generated module together.
-4. In a checkout with the original Git history, run `npm run compare` to replay the same inputs through the original engine at `aed9163` and this one. It compares all four outcomes with touch and hold controls at 30, 60 and 120 Hz.
+4. In a checkout with the original Git history, run `npm run compare` to replay the same inputs through the original engine at `aed9163` and this one. It compares all four outcomes with touch and hold controls at 30, 60 and 120 Hz. The original had six swimmers, so the comparison checks casting zones and release decisions instead of matching individual swimmers and their measurements.
 
 ## 4. Host on Render
 

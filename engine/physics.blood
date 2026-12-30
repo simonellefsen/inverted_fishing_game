@@ -1,0 +1,152 @@
+namespace fishing
+
+@repr(C)
+pub struct CastPose {
+    deposit: f64 = 0.0
+    lift: f64 = 0.0
+    drop: f64 = 0.0
+    angle: f64 = 0.0
+    target_x: f64 = 0.0
+    offset_x: f64 = 0.0
+    travel: f64 = 0.0
+    arc: f64 = 0.0
+    x: f64 = 0.0
+    y: f64 = 0.0
+    z: f64 = 0.0
+    bounce: f64 = 0.0
+    roll: f64 = 0.0
+    yaw: f64 = 0.0
+}
+
+@export("cast")
+pub fn cast(mut out: CastPose, t: f64, power: f64, elapsed: f64, stage: Stage, final_catch: f64) {
+    let rules = Rules {}
+    let won = stage == .Land || stage == .Caught || stage == .Ending
+    let free = stage == .Escape || stage == .Escaped
+    let windup = 0.737 + power * 0.29
+    let swing = mix(windup, 0.206, fade(elapsed, 0.0, 0.52))
+    let lift = if stage == .Land { fade(elapsed, 0.0, rules.landing) } else if won { 1.0 } else { 0.0 }
+    let drop = if free { 1.0 } else if stage == .Ending { fade(elapsed, rules.cast, rules.hook + 0.12) } else { 0.0 }
+    out.deposit = flag(stage == .Caught).to_f64() * (1.0 - final_catch) * fade(elapsed, 0.57, 1.65)
+    out.lift = lift
+    out.drop = drop
+    out.angle = if stage == .Flight { swing } else if won { mix(0.24, 1.036, lift) } else { mix(0.737, windup, flag(stage == .Power).to_f64()) }
+    out.target_x = 1.24 + power * 1.9
+    out.offset_x = 0.14 * std.f64.sin(t * 1.52)
+    let fraction = clamp(elapsed / rules.flight)
+    out.travel = fade(fraction, 0.0, 1.0)
+    // Constant downward acceleration, apex two world units above the flight path.
+    out.arc = 8.0 * fraction * (1.0 - fraction)
+    out.x = mix(out.target_x, -0.042 + 0.063 * std.f64.sin(t * 3.0), lift) + 1.37 * drop
+    out.y = mix(0.03, 2.56 + 0.07 * std.f64.cos(t * 5.0), lift) + std.f64.sin(3.141592653589793 * lift) * 1.71 - 3.12 * drop * drop
+    out.z = mix(-4.0 - power * 11.0, 0.44, lift) - 1.62 * drop
+    out.bounce = std.f64.sin(3.141592653589793 * out.deposit)
+    out.roll = 0.16 * std.f64.sin(t * 4.3) + 0.91 * out.bounce
+    out.yaw = -0.27 + 0.42 * std.f64.cos(t * 2.7)
+}
+
+@repr(C)
+pub struct PullPose {
+    strike: f64 = 0.0
+    zoom: f64 = 0.0
+    track: f64 = 0.0
+    camera_y: f64 = 0.0
+    beast_x: f64 = 0.0
+    beast_y: f64 = 0.0
+    beast_z: f64 = 0.0
+    x: f64 = 0.0
+    z: f64 = 0.0
+    y: f64 = 0.0
+    yaw: f64 = 0.0
+    roll: f64 = 0.0
+    pitch: f64 = 0.0
+}
+
+@export("pull")
+pub fn pull(mut out: PullPose, t: f64) {
+    let r = Rules {}
+    let strike = fade(t, r.hook - 0.03, r.hook + 0.09)
+    let zoom = fade(t, 0.0, 2.38)
+    let dive = fade(t, 2.63, 4.24)
+    let track = fade(t, r.pull - 0.1, r.splash + 0.24)
+    let tug = std.f64.max(0.0, t - r.pull)
+    let stretch = fade(t, r.hook, r.pull)
+    out.strike = strike
+    out.zoom = zoom
+    out.track = track
+    out.camera_y = 0.96 * std.f64.sin(3.141592653589793 * clamp((t - r.pull) / (r.splash - r.pull)))
+    out.beast_x = 1.7 * fade(t, 0.0, 1.53)
+    out.beast_y = 0.37 * zoom - 6.63 * dive
+    out.beast_z = 1.5 * zoom
+    out.x = 0.26 * stretch + 1.91 * tug
+    out.z = -0.28 * stretch - 3.36 * tug
+    out.y = tug * (3.45 - 3.71 * tug) + strike * 0.056 * std.f64.sin(19.0 * t)
+    out.yaw = 0.48 * track
+    out.roll = strike * (0.092 * std.f64.sin(25.0 * t) - 0.25 * stretch) - 0.86 * track
+    out.pitch = strike * 0.15 * std.f64.sin(11.0 * t)
+}
+
+@repr(C) @derive(Copy)
+pub struct BreachPose {
+    y: f64 = 0.0
+    pitch: f64 = 0.0
+    yaw: f64 = 0.0
+    roll: f64 = 0.0
+    camera_z: f64 = 0.0
+    camera_pitch: f64 = 0.0
+    panic: f64 = 0.0
+}
+
+@export("breach")
+pub fn breach(mut out: BreachPose, age: f64, t: f64) {
+    let leap = clamp(age / 1.26)
+    let settle = fade(age, 1.2, 2.88)
+    out.y = -0.02 - 0.58 * (1.0 - leap) + 6.72 * leap * (1.0 - leap) + 0.39 * settle + 0.065 * std.f64.sin(3.26 * t)
+    out.pitch = 0.055 * std.f64.sin(t * 4.0)
+    out.yaw = -0.82 - 0.3 * settle + 0.12 * std.f64.sin(t * 1.52)
+    out.roll = 1.08 * (1.0 - fade(age, 0.0, 1.05)) - 0.11 + 0.17 * settle + 0.061 * std.f64.sin(t * 3.0)
+    out.camera_z = 4.35 - 0.67 * settle
+    out.camera_pitch = -0.104 * fade(age, 0.65, 2.76)
+    out.panic = 1.0 - 0.55 * settle
+}
+
+@repr(C) @derive(Copy)
+pub struct SnagPose {
+    u: f64 = 0.0
+    dx: f64 = 0.0
+    dy: f64 = 0.0
+    angle: f64 = 0.0
+    scale: f64 = 0.0
+}
+
+@export("snag")
+pub fn snag(mut out: SnagPose, t: f64) {
+    let r = Rules {}
+    let u = clamp((t - r.cast) / (r.hook - r.cast))
+    let arc = 4.0 * u * (1.0 - u)
+    out.u = u
+    out.dx = arc * 1.84
+    out.dy = arc * 1.02
+    out.angle = 1.4 * arc - 0.65 * fade(t, r.hook, r.pull) - 0.56 * fade(t, r.pull, r.splash)
+    out.scale = 1.0 + 0.9 * arc
+}
+
+@repr(C) @derive(Copy)
+pub struct SeverPose {
+    recoil: f64 = 0.0
+    x: f64 = 0.0
+    y: f64 = 0.0
+    z: f64 = 0.0
+    spin: f64 = 0.0
+    flash: f64 = 0.0
+}
+
+@export("sever")
+pub fn sever(mut out: SeverPose, age: f64) {
+    out.recoil = fade(age, 0.0, 0.48)
+    out.x = 0.82 * age
+    out.y = 0.54 * age - 2.85 * age * age
+    out.z = 0.51 * age
+    out.spin = 5.9 * age
+    out.flash = 0.74 + 1.36 * std.f64.sin(3.141592653589793 * clamp(age / 0.36))
+}

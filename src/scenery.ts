@@ -1,6 +1,7 @@
+import { motion } from './simulation'
 import * as T from 'three'
 import { clouds as cloudTint, fade, horizon, overhead, skyFragment } from './atmosphere'
-import { bake, ball, box, curve, group, mesh, PI, random, ring, rod, sin, cos, tau, tint } from './shape'
+import { bake, ball, box, curve, group, mesh, PI, random, ring, rod, sin, cos, tint } from './shape'
 
 const rng = random(1295)
 const pick = (a: string[]) => a[Math.floor(rng() * a.length)]
@@ -121,9 +122,9 @@ export function landscape(scene: T.Scene) {
     const base = k === 0 ? '#466ec5' : '#3c6b8e'
     for (let i = -6; i <= 6; i++) {
       const x = i * (k === 0 ? 16 : 12)
-      const height = (0.102 + rng() * 0.117 + (0.05 * Math.abs(i)) / 6) * -z
+      const { height, angle } = motion.mountain(i, z, rng(), rng())
       const peak = group(distant, x, 0, z)
-      peak.rotation.y = rng() * tau
+      peak.rotation.y = angle
       const g = new T.ConeGeometry(24, height + 4, 7, 5)
       const p = g.getAttribute('position')
       for (let j = 0; j < p.count; j++) {
@@ -154,10 +155,11 @@ export function landscape(scene: T.Scene) {
     const cloud = group(clouds, x, y, z)
     cloud.scale.setScalar(size)
     for (let i = -5; i <= 5; i++) {
-      const r = 1 + rng() * 1.8 + (5 - Math.abs(i)) * 0.44
+      const puff = motion.cloud(i, rng(), rng())
+      const r = puff.radius
       const g = new T.SphereGeometry(1, 14, 9)
       tint(g, (_, y) => new T.Color('#fffbdb').lerp(new T.Color('#afcde2'), Math.max(0, -y * 0.9)))
-      mesh(cloud, g, 'white', i * 2, r * 0.46, rng()).scale.set(r * 1.4, r * 0.89, r)
+      mesh(cloud, g, 'white', puff.x, puff.y, puff.z).scale.set(r * 1.4, r * 0.89, r)
     }
     for (let j = 0; j < 5; j++)
       mesh(
@@ -189,10 +191,8 @@ export function landscape(scene: T.Scene) {
       depth * 1.085,
     )
     for (let i = 0; i < n; i++) {
-      const u = rng() * 2 - 1,
-        w = Math.sqrt(1 - u * u),
-        f = rng() * 1.45 - 1
-      const sizeTree = (0.21 + rng() * 0.77) * h * (0.36 + 0.72 * w)
+      const plot = motion.shore(x, z, len, depth, h, rng(), rng(), rng())
+      const sizeTree = plot.tree
       if (i % 7 === 0) {
         const color = pick(['#98b524', '#86ba30', '#4e972c', '#e7b730', '#76af27'])
         for (let j = 0; j < 4; j++)
@@ -200,28 +200,28 @@ export function landscape(scene: T.Scene) {
             land,
             rock,
             color,
-            x + u * len + sin(i + j),
+            plot.x + sin(i + j),
             0.39 + sizeTree * (0.19 + j * 0.069),
-            z + f * w * depth + cos(i + j),
+            plot.z + cos(i + j),
           ).scale.setScalar(0.32 + sizeTree * 0.139)
-      } else tree(x + u * len, 0.55 * w, z + f * w * depth, sizeTree)
+      } else tree(plot.x, plot.y, plot.z, sizeTree)
       const size = 0.145 + rng() * 0.403
       mesh(
         land,
         rock,
         pick(['#657674', '#817163', '#576366', '#828376']),
-        x + len * u,
+        plot.x,
         0.18,
-        z + depth * w + 0.23,
+        plot.rock_z,
       ).scale.set(size * 1.54, size, size * 1.09)
       if (i % 2 === 0)
         mesh(
           land,
           rock,
           pick(['#699e31', '#a2c533', '#578f32', '#e7ac21']),
-          x + len * u,
+          plot.x,
           0.46,
-          z + depth * w * 0.81,
+          plot.grass_z,
         ).scale.set(size * 2, size * 1.6, size * 1.85)
     }
   }

@@ -1,0 +1,92 @@
+namespace fishing
+
+// Match the original 32-bit sequence so existing seeds keep their layouts.
+// Generate in batches to avoid a call for every twig, mote or plank.
+@export("scatter")
+pub fn scatter(mut values: [f64], seed: u32) -> u32 {
+    let state = seed.to_u64()
+    for i in 0..values.len() {
+        state = (1664525 * state + 1013904223) % 4294967296
+        values[i] = state.to_f64() / 4294967296.0
+    }
+    state.to_u32()
+}
+
+@repr(C) @derive(Copy)
+pub struct ShorePose {
+    x: f64 = 0.0
+    y: f64 = 0.0
+    z: f64 = 0.0
+    tree: f64 = 0.0
+    rock_z: f64 = 0.0
+    grass_z: f64 = 0.0
+}
+
+@export("shore")
+pub fn shore(mut out: ShorePose, x: f64, z: f64, width: f64, depth: f64, height: f64, a: f64, b: f64, c: f64) {
+    let u = 2.0 * a - 1.0
+    let w = std.f64.sqrt(1.0 - u * u)
+    out.x = x + width * u
+    out.y = 0.55 * w
+    out.z = z + (1.45 * b - 1.0) * w * depth
+    out.tree = (0.21 + 0.77 * c) * height * (0.36 + 0.72 * w)
+    out.rock_z = z + depth * w + 0.23
+    out.grass_z = z + depth * w * 0.81
+}
+
+@repr(C) @derive(Copy)
+pub struct MountainPose {
+    height: f64 = 0.0
+    angle: f64 = 0.0
+}
+
+@export("mountain")
+pub fn mountain(mut out: MountainPose, i: f64, z: f64, a: f64, b: f64) {
+    out.height = (0.102 + a * 0.117 + 0.05 * std.f64.abs(i) / 6.0) * -z
+    out.angle = b * 6.283185307179586
+}
+
+@repr(C) @derive(Copy)
+pub struct CloudPose {
+    x: f64 = 0.0
+    y: f64 = 0.0
+    z: f64 = 0.0
+    radius: f64 = 0.0
+}
+
+@export("cloud")
+pub fn cloud(mut out: CloudPose, i: f64, a: f64, b: f64) {
+    let r = 1.0 + a * 1.8 + (5.0 - std.f64.abs(i)) * 0.44
+    out.x = i * 2.0
+    out.y = r * 0.46
+    out.z = b
+    out.radius = r
+}
+
+@repr(C) @derive(Copy)
+pub struct SprayPose {
+    size: f64 = 0.0
+    angle: f64 = 0.0
+    vx: f64 = 0.0
+    vz: f64 = 0.0
+    vy: f64 = 0.0
+}
+
+@export("spray")
+pub fn spray(mut out: SprayPose, a: f64, speed: f64, size: f64, up: f64) {
+    let theta = a * 6.283185307179586
+    let v = 1.0 + speed * 3.6
+    out.size = size * 0.06 + 0.017
+    out.angle = -std.f64.cos(theta) * 0.46
+    out.vx = v * std.f64.cos(theta)
+    out.vz = v * std.f64.sin(theta)
+    out.vy = 2.1 + up * 5.4
+}
+
+@export("droplets")
+pub fn droplets(mut positions: [f64], velocity: [f64], t: f64) {
+    for i in 0..velocity.len() {
+        let gravity = if i % 3 == 1 { 6.0 * t } else { 0.0 }
+        positions[i] = (velocity[i] - gravity) * t
+    }
+}

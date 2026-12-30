@@ -15,7 +15,7 @@ let steps = 0
 let catches = 0
 let results = []
 const keys =
-  'clock elapsed stage power tension slack rescue dread distance perfect biteWindow held fighting help cutStart cutEnd canCut progress loss cutAt safeTime surfaceTime catchesToday finished outcome finalCatch allFree lastChoice savedEscape restoring helperId lastWords tankCount'.split(
+  'clock elapsed stage power tension slack rescue dread distance perfect biteWindow held fighting help cutStart cutEnd canCut progress loss cutAt safeTime surfaceTime catchesToday finished outcome finalCatch allFree lastChoice savedEscape restoring tankCount'.split(
     ' ',
   )
 for (const hz of [30, 60, 120])
@@ -56,8 +56,14 @@ for (const hz of [30, 60, 120])
         if (action !== 'tick' || a.elapsed === 0) {
           assert.equal(b.releasedCount, a.releasedToday.length)
           assert.equal(b.freedCount, a.freedCatches.length)
-          assert.equal(b.uniqueCount, new Set(a.log.map((c) => c.id)).size)
-          for (const k of ['log', 'crew', 'catch']) assert.deepEqual(a[k], b[k])
+          if (a.catchesToday >= 2) assert.equal(a.lastWords, b.lastWords)
+          // The expanded roster changes names and sizes, but keeps the
+          // three casting zones and the same recruitment/release order.
+          const identity = (c) => [c.id % 3, c.releasedOn]
+          assert.notEqual(b.helperId, b.catch.id)
+          assert.equal(b.uniqueCount, new Set(b.log.map((c) => c.id)).size)
+          for (const k of ['log', 'crew']) assert.deepEqual(a[k].map(identity), b[k].map(identity))
+          assert.deepEqual(identity(a.catch), identity(b.catch))
         }
       }
       const dt = 1 / hz

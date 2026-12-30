@@ -1,0 +1,251 @@
+namespace fishing
+
+@repr(C) @derive(Copy)
+pub struct HeadPose {
+    mouth: f64 = 0.0
+    roll: f64 = 0.0
+    pitch: f64 = 0.0
+    yaw: f64 = 0.0
+}
+
+@export("head")
+pub fn head(mut out: HeadPose, t: f64, panic: f64, still: f64) {
+    let live = 1.0 - still
+    out.mouth = 0.051 + panic * (0.021 + 0.021 * std.f64.sin(t * 13.0))
+    out.roll = std.f64.sin(t * 4.8) * 0.104 * live
+    out.pitch = -panic * 0.25 * live
+    out.yaw = 0.16 * std.f64.sin(t * 3.1) * live
+}
+
+@repr(C) @derive(Copy)
+pub struct LimbPose {
+    arm_z: f64 = 0.0
+    arm_x: f64 = 0.0
+    elbow_z: f64 = 0.0
+    elbow_x: f64 = 0.0
+    thigh_x: f64 = 0.0
+    thigh_z: f64 = 0.0
+    knee_x: f64 = 0.0
+    knee_z: f64 = 0.0
+}
+
+@export("limb")
+pub fn limb(mut out: LimbPose, t: f64, panic: f64, dangling: f64, still: f64, side: f64) {
+    let live = 1.0 - still
+    let swing = 1.88 - dangling * 0.62 + 0.27 * panic
+    let kick = 0.6 * std.f64.sin(t * 7.85)
+    out.arm_z = side * ((swing + 0.64 * std.f64.sin(t * 6.92 + side * 1.6)) * live + 0.27 * still)
+    out.arm_x = 0.43 * std.f64.sin(t * 8.0 + side) * live
+    out.elbow_z = side * (0.76 + 0.38 * std.f64.sin(t * 7.45 + side)) * live
+    out.elbow_x = (0.25 + 0.42 * std.f64.sin(t * 4.0 + side)) * live
+    out.thigh_x = (-0.19 + side * kick) * live
+    out.thigh_z = side * ((0.25 + 0.21 * panic + 0.17 * std.f64.cos(t * 6.81 + side)) * live + 0.09 * still)
+    out.knee_x = (0.49 + 0.46 * std.f64.cos(t * 7.85 + side)) * live
+    out.knee_z = side * 0.2 * live
+}
+
+@repr(C)
+pub struct AnglerPose {
+    gaze: f64 = 0.0
+    gasp: f64 = 0.0
+    stare: f64 = 0.0
+    body_y: f64 = 0.0
+    body_z: f64 = 0.0
+    tail_y: f64 = 0.0
+    tail_z: f64 = 0.0
+    cap: f64 = 0.0
+    eye: f64 = 0.0
+    pivot_y: f64 = 0.0
+    angle: f64 = 0.0
+    left_x: f64 = 0.0
+    left_y: f64 = 0.0
+    right_x: f64 = 0.0
+    right_y: f64 = 0.0
+}
+
+@export("angler")
+pub fn angler(mut out: AnglerPose, t: f64, angle: f64, joy: f64, level: f64, panic: f64, drop: f64) {
+    let gaze = fade(level, 2.4, 5.2) * (1.0 - panic)
+    let bounce = std.f64.sin(t * 13.0) * joy
+    let idle = std.f64.sin(t * 2.7)
+    let blink = clamp(std.f64.abs(cycle(t + 1.0, 4.8) - 0.16) * 9.0)
+    out.gaze = gaze
+    out.gasp = 1.0 + 0.12 * std.f64.sin(t * 15.0)
+    out.stare = gaze * (1.0 + 0.064 * idle)
+    out.body_y = 0.024 * idle + bounce * 0.058
+    out.body_z = 0.012 * std.f64.sin(2.0 * t) + joy * 0.125 + bounce * 0.035
+    out.tail_y = 0.4 * std.f64.sin(t * (3.0 + joy * 9.0)) + panic * 0.54 * std.f64.sin(t * 18.0)
+    out.tail_z = panic * 0.36 * std.f64.sin(t * 15.0)
+    out.cap = 0.115 + 0.03 * idle + 0.09 * bounce
+    out.eye = if panic > 0.0 { 1.0 + panic * 0.12 } else { mix(std.f64.max(0.08, blink - joy * 0.28), 1.0, gaze) }
+    out.pivot_y = 1.264 + out.body_y + joy * 0.16 - 2.65 * drop * drop
+    out.angle = angle + 0.012 * std.f64.sin(t * 2.4) - drop * 1.49
+    let flail = t * (if panic < 0.9 { 2.9 } else { 12.0 })
+    out.left_x = -0.32 + 0.46 * std.f64.sin(flail - 1.65)
+    out.left_y = -0.24 + 0.69 * std.f64.sin(flail - 0.05)
+    out.right_x = -0.32 + 0.46 * std.f64.sin(flail + 1.65)
+    out.right_y = -0.24 + 0.69 * std.f64.sin(flail + 3.25)
+}
+
+@repr(C) @derive(Copy)
+pub struct GripPose {
+    jx: f64 = 0.0
+    jy: f64 = 0.0
+    jz: f64 = 0.0
+    fx: f64 = 0.0
+    fy: f64 = 0.0
+    fz: f64 = 0.0
+}
+
+@export("grip")
+pub fn grip(mut out: GripPose, x: f64, y: f64, z: f64) {
+    // Two-link inverse kinematics. Keep both bone lengths as the line moves.
+    let norm = std.f64.sqrt(x*x + y*y + z*z)
+    let length = std.f64.clamp(norm, 0.05, 0.61)
+    let safe = std.f64.max(norm, 0.000001)
+    let along = (0.306*0.306 - 0.305*0.305 + length*length) / (2.0 * length)
+    let bend = std.f64.sqrt(std.f64.max(0.0, 0.306*0.306 - along*along))
+    let plane = std.f64.sqrt(x*x + y*y)
+    out.jx = x / safe * along + (if plane > 0.0 { bend*y/plane } else { bend })
+    out.jy = y / safe * along - (if plane > 0.0 { bend*x/plane } else { 0.0 })
+    out.jz = z / safe * along
+    out.fx = x / safe * length - out.jx
+    out.fy = y / safe * length - out.jy
+    out.fz = z / safe * length - out.jz
+}
+
+@repr(C) @derive(Copy)
+pub struct SwimPose {
+    hook_x: f64 = 0.0
+    hook_y: f64 = 0.0
+    x: f64 = 0.0
+    y: f64 = 0.0
+    z: f64 = 0.0
+    roll: f64 = 0.0
+    yaw: f64 = 0.0
+    helper_roll: f64 = 0.0
+}
+
+@export("swim")
+pub fn swim(mut out: SwimPose, t: f64, elapsed: f64, dip: f64, narrow: f64, assist: f64, rescue: f64, progress: f64, bite: f64, tow: f64, grip: f64, reach: f64, freed: f64) {
+    let x = (0.5 + (1.0 - dip)*0.71)*narrow + 0.075 * std.f64.sin(t*2.9) + 0.64 * assist - 0.22 * rescue
+    let y = 2.76 - 1.955*dip + bite*(-0.31 + 0.095*std.f64.sin(elapsed*13.0)) + 0.34*progress
+    out.hook_x = x
+    out.hook_y = y + 3.8 * freed
+    out.x = mix(-1.28*narrow, x - 0.48, reach) - tow*2.35
+    out.y = -0.19 + 0.084*std.f64.sin(t*3.0) + progress*0.32 - tow*1.23
+    out.z = -tow*3.1
+    out.roll = 0.12 + 0.21*std.f64.sin(t*3.38) + 0.31*(1.0 - dip) + 0.19*grip + 0.66*tow
+    out.yaw = 0.4 + 0.2*std.f64.sin(t*3.0)
+    out.helper_roll = -0.98*(1.0 - assist) - 0.25*assist + 0.17*std.f64.sin(t*5.0) + 1.19*tow
+}
+
+@repr(C)
+pub struct TankPose {
+    x: f64 = 0.0
+    y: f64 = 0.0
+    z: f64 = 0.0
+    scale: f64 = 0.0
+    yaw: f64 = 0.0
+    roll: f64 = 0.0
+    left: f64 = 0.0
+    right: f64 = 0.0
+    kick: f64 = 0.0
+}
+
+@export("tank")
+pub fn tank(mut out: TankPose, t: f64, i: f64, count: f64, rise: f64) {
+    let rows = count > 4.0
+    let split = std.f64.floor((count + 1.0) * 0.5)
+    let high = rows && i >= split
+    let col = if high { i - split } else { i }
+    let n = if high { count - split } else if rows { split } else { count }
+    let phase = t + i * 1.85 + rise * 1.65
+    let spacing = std.f64.min(2.15, 5.49 / n)
+    let height = if high { 2.16 } else if rows { 1.04 } else { 1.57 }
+    out.x = (col - (n - 1.0) / 2.0) * spacing + 0.1 * std.f64.sin(phase)
+    out.y = height + 0.079 * std.f64.sin(phase * 1.7) + rise * rise * 4.4
+    out.z = 0.16 * std.f64.cos(phase)
+    out.scale = if rows { 0.57 } else if count > 3.0 { 0.85 } else { 0.98 }
+    out.yaw = 0.31 * std.f64.sin(phase * 1.16)
+    out.roll = 0.28 * std.f64.cos(phase * 1.34)
+    out.left = -1.73 - 0.65 * std.f64.sin(phase * 4.0 - 1.0) - rise * 1.44
+    out.right = 1.73 + 0.65 * std.f64.sin(phase * 4.0 + 1.0) + rise * 1.44
+    out.kick = 0.59 * std.f64.sin(phase * 5.2)
+}
+
+// Underwater pursuit, recoil and the returning crew's surface formation.
+@repr(C)
+pub struct PursuitPose {
+    recoil: f64 = 0.0
+    drag: f64 = 0.0
+    rush: f64 = 0.0
+    formation: f64 = 0.0
+    defeat: f64 = 0.0
+    flee: f64 = 0.0
+    miss: f64 = 0.0
+    closure: f64 = 0.0
+    open: f64 = 0.0
+    x: f64 = 0.0
+    y: f64 = 0.0
+    dx: f64 = 0.0
+    dy: f64 = 0.0
+    dz: f64 = 0.0
+    pitch: f64 = 0.0
+    yaw: f64 = 0.0
+    roll: f64 = 0.0
+}
+
+@export("pursuit")
+pub fn pursuit(mut out: PursuitPose, elapsed: f64, age: f64, t: f64, narrow: f64, assisted: f64, together: f64, surface: f64) {
+    let r = Rules {}
+    let entry = fade(elapsed, r.underwater - 0.24, r.underwater + 0.86)
+    let drag = fade(elapsed, r.underwater + 0.69, r.lunge + 0.15) * (1.0 - 0.45 * assisted)
+    let recoil = fade(age, 0.0, 0.43)
+    let defeat = together * fade(age, 2.1, r.defeat)
+    let flee = fade(age, mix(0.44, r.battle, together), surface)
+    let miss = fade(age, 0.57, 1.04) * (1.0 - fade(age, 1.06, 1.86))
+    let surge = flee * flee * flee
+    out.recoil = recoil
+    out.drag = drag
+    out.rush = fade(elapsed, r.lunge, r.snap)
+    out.formation = together * fade(age, 0.12, 1.58)
+    out.defeat = defeat
+    out.flee = flee
+    out.miss = miss
+    out.closure = fade(elapsed, r.snap - 0.16, r.snap) + 0.8 * mix(miss, defeat, together)
+    out.open = fade(elapsed, r.underwater + 1.6, r.lunge) + 0.67 * recoil
+    out.x = -0.62 * narrow + 0.14 * std.f64.sin(t * 4.0)
+    out.y = mix(2.42, 0.05, entry) + 0.084 * std.f64.sin(t * 6.0)
+    out.dx = -0.5 * narrow * recoil * (1.0 - flee)
+    out.dy = 0.31 * recoil + 1.92 * flee + 3.46 * surge * surge
+    out.dz = flee * 1.35
+    out.pitch = 0.28 * std.f64.sin(t * 8.0)
+    out.yaw = -0.66 + 0.23 * std.f64.sin(t * 6.0) - 0.31 * recoil
+    out.roll = -0.84 + 0.6 * entry + 0.19 * std.f64.sin(t * 12.0) - 0.58 * drag + 0.57 * recoil + 0.87 * flee + 0.11 * std.f64.sin(t * 16.0) * flee
+}
+
+@repr(C) @derive(Copy)
+pub struct CrewPose {
+    x: f64 = 0.0
+    y: f64 = 0.0
+    z: f64 = 0.0
+    yaw: f64 = 0.0
+    roll: f64 = 0.0
+    phase: f64 = 0.0
+}
+
+@export("crew")
+pub fn crew(mut out: CrewPose, i: f64, t: f64, age: f64, together: f64) {
+    let phase = i * 1.86
+    let rise = fade(age, 0.86 + i * 0.22, 1.59 + i * 0.22)
+    let side = i - 3.0
+    let x = if i == 0.0 { 0.01 } else if i == 1.0 { 1.52 } else { 2.55 }
+    let z = if i == 0.0 { -0.24 } else if i == 1.0 { 0.1 } else { -1.02 }
+    out.x = mix(x, 0.31 + side * 0.73, together) + 0.05 * std.f64.cos(t * 1.6 + phase)
+    out.y = mix(-0.065, -0.02, together) + 0.037 * std.f64.sin(t * 3.0 + phase) - 0.58 * (1.0 - rise)
+    out.z = mix(z, -1.84 - side * side * 0.235, together) + 0.07 * std.f64.cos(t + phase)
+    out.yaw = mix(0.35 - i * 0.44, -0.16 * side, together)
+    out.roll = 0.16 * std.f64.sin(t * 2.0 + phase)
+    out.phase = t * 0.58 + phase
+}

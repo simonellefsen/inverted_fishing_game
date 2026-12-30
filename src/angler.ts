@@ -1,6 +1,7 @@
+import { motion } from './simulation'
 import * as T from 'three'
 import { fade } from './atmosphere'
-import { ball, box, curve, flat, group, mesh, PI, ring, rod, sin, tint, v, type Point } from './shape'
+import { ball, box, curve, flat, group, mesh, PI, ring, rod, tint, v, type Point } from './shape'
 
 const orange = '#ff7a19',
   red = '#e74714',
@@ -306,44 +307,40 @@ export function angler(scene: T.Scene) {
     panic = 0,
     drop = 0,
   ) {
-    const gaze = fade(level, 2.4, 5.2) * (1 - panic)
+    const frame = motion.angler(time, angle, joy, level, panic, drop)
+    const { gaze } = frame
     gasp.visible = panic > 0.3
-    gasp.scale.y = 1 + 0.12 * sin(time * 15)
+    gasp.scale.y = frame.gasp
     teeth(level, gasp.visible)
     sclera.emissive.set('#ffeabf')
     sclera.emissiveIntensity = panic * 0.86
     sclera.color.set('#fffbea').lerp(black, gaze)
     for (const { socket, stare } of sockets) {
       socket.scale.setScalar(1 - gaze)
-      stare.scale.setScalar(gaze * (1 + 0.064 * sin(time * 2.7)))
+      stare.scale.setScalar(frame.stare)
     }
-    const bounce = sin(time * 13) * joy
-    torso.position.y = 0.024 * sin(time * 2.7) + bounce * 0.058
-    torso.rotation.z = 0.012 * sin(2 * time) + joy * 0.125 + bounce * 0.035
-    tail.rotation.y = 0.4 * sin(time * (3 + joy * 9)) + panic * 0.54 * sin(time * 18)
-    tail.rotation.z = panic * 0.36 * sin(time * 15)
-    cap.rotation.z = 0.115 + 0.03 * sin(time * 2.7) + 0.09 * bounce
-    const blink = Math.min(1, Math.abs(((time + 1) % 4.8) - 0.16) * 9)
+    torso.position.y = frame.body_y
+    torso.rotation.z = frame.body_z
+    tail.rotation.y = frame.tail_y
+    tail.rotation.z = frame.tail_z
+    cap.rotation.z = frame.cap
     for (const { eye, iris } of eyes) {
-      eye.scale.y = panic > 0 ? 1 + panic * 0.12 : Math.max(0.08, blink - joy * 0.28) * (1 - gaze) + gaze
+      eye.scale.y = frame.eye
       iris.scale.set(0.094, 0.207 - panic * 0.124, 0.185 - panic * 0.117)
       iris.position.x = 0.211 + panic * 0.014
     }
     pivot.visible = drop < 1
-    pivot.position.set(
-      -0.754 + drop * 1.6,
-      1.264 + torso.position.y + joy * 0.16 - 2.65 * drop * drop,
-      0.946 - drop * 2,
-    )
-    pivot.rotation.set(0, 0.73, angle + 0.012 * sin(time * 2.4) - drop * 1.49, 'YXZ')
+    pivot.position.set(-0.754 + drop * 1.6, frame.pivot_y, 0.946 - drop * 2)
+    pivot.rotation.set(0, 0.73, frame.angle, 'YXZ')
     if (reeling) crank.rotation.z = time * 19
     arms.forEach(({ fin, s }) => {
       const a = torso.localToWorld(v(-0.035, -0.44, 0.785 * s))
       const b = pivot.localToWorld(v(s > 0 ? -0.237 : 0.312, 0, s * 0.035))
       if (drop > 0) {
-        const flail = time * (panic < 0.9 ? 2.9 : 12) + s * 1.65
         b.lerp(
-          torso.localToWorld(v(-0.32 + 0.46 * sin(flail), -0.24 + 0.69 * sin(flail + 1.6), 1.42 * s)),
+          torso.localToWorld(
+            v(s < 0 ? frame.left_x : frame.right_x, s < 0 ? frame.left_y : frame.right_y, 1.42 * s),
+          ),
           Math.min(1, drop * 4),
         )
       }

@@ -1,4 +1,15 @@
-import { actions, bytecode, entry, F, losses, roundSize, rules, stages, U } from './engine.generated.ts'
+import {
+  bindMotion,
+  actions,
+  bytecode,
+  entry,
+  F,
+  losses,
+  roundSize,
+  rules,
+  stages,
+  U,
+} from './engine.generated.ts'
 
 export type Catch = { id: number; length: number; mass: number; releasedOn?: number }
 type Fishing = {
@@ -28,7 +39,42 @@ function instantiate() {
   wasm.__wasm_call_ctors()
   return wasm
 }
-export const unlock = instantiate().unlock
+// Stateless animation and generation calls share one instance. All memory
+// is reserved once at startup. Consume each result before repeating its call.
+const effects = instantiate()
+export const unlock = effects.unlock
+function allocate(bytes: number) {
+  const ptr = effects.blood_alloc(bytes, 16) >>> 0
+  if (!ptr) throw Error('Could not allocate scene data')
+  return new Float64Array(effects.memory.buffer, ptr, bytes / 8)
+}
+const api = effects as unknown as Record<string, (...args: number[]) => number>
+export const motion = bindMotion(api, allocate)
+const block = allocate(256 * 8)
+export function random(seed: number) {
+  const samples = new Float64Array(block.length)
+  let index = samples.length
+  return () => {
+    if (index === samples.length) {
+      seed = api.scatter(block.byteOffset, block.length, seed) >>> 0
+      samples.set(block)
+      index = 0
+    }
+    return samples[index++]
+  }
+}
+export const sprayVelocity = allocate(64 * 3 * 8)
+const positions = allocate(sprayVelocity.byteLength)
+export function sprayPositions(time: number) {
+  api.droplets(
+    positions.byteOffset,
+    positions.length,
+    sprayVelocity.byteOffset,
+    sprayVelocity.length,
+    time,
+  )
+  return positions
+}
 
 export type Stage = (typeof stages)[number]
 const reasons = {
@@ -143,6 +189,9 @@ export class Simulation {
       this.crew = Array.from({ length: n }, (_, i) => this.read(this.team, i))
   }
 
+  get castPose() {
+    return motion.cast(this.clock, this.power, this.elapsed, this.u[U.stage], Number(this.finalCatch))
+  }
   get swimmerId() {
     return this.u[U.swimmer]
   }

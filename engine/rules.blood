@@ -76,7 +76,13 @@ priv fn measure(id: u32, scale: f64) -> Entry {
         2 => Entry { length: 29.0, mass: 320.0 },
         3 => Entry { length: 27.0, mass: 248.0 },
         4 => Entry { length: 31.0, mass: 379.0 },
-        _ => Entry { length: 25.0, mass: 219.0 },
+        5 => Entry { length: 25.0, mass: 219.0 },
+        6 => Entry { length: 28.0, mass: 284.0 },
+        7 => Entry { length: 24.0, mass: 204.0 },
+        8 => Entry { length: 32.0, mass: 398.0 },
+        9 => Entry { length: 30.0, mass: 351.0 },
+        10 => Entry { length: 27.0, mass: 265.0 },
+        _ => Entry { length: 26.0, mass: 245.0 },
     }
     let volume = scale * scale * scale
     Entry {

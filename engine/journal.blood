@@ -3,7 +3,10 @@ namespace fishing
 // Each game owns two buffers in Wasm memory. Only the log grows. The
 // fixed-size crew preserves who came back, even after later releases.
 priv fn remember(mut s: Round, id: u32) {
-    s.zone_mask ^= 1 << (id % 3)
+    // Each zone has a two-bit counter. The low bits occupy 0..2, high bits 3..5.
+    let low: u32 = 1 << (id % 3)
+    if (s.zone_mask & low) != 0 { s.zone_mask ^= low << 3 }
+    s.zone_mask ^= low
     let bit: u32 = 1 << id
     if (s.seen & bit) == 0 { s.unique += 1 }
     s.seen |= bit

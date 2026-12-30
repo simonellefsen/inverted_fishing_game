@@ -1,6 +1,7 @@
+import { motion } from './simulation'
 import * as T from 'three'
 import { type Catch } from './game'
-import { bake, ball, box, cos, curve, flat, group, mesh, random, rod, sin } from './shape'
+import { bake, ball, box, curve, flat, group, mesh, random, rod, sin } from './shape'
 import { swimmer } from './swimmer'
 
 // Cache each swimmer as five movable pieces to keep a full tank inexpensive.
@@ -181,28 +182,16 @@ export function holdingTank(dock: T.Scene) {
     })
     const count = occupants.children.length
     occupants.children.forEach((person, i) => {
-      const rows = count > 4
-      const split = Math.ceil(count / 2)
-      const high = rows && i >= split
-      const col = high ? i - split : i
-      const n = rows ? (high ? count - split : split) : count
       const start = leaving.get(catches[i])
       const rise = start === undefined ? 0 : (t - start) / swimTime
-      const phase = t + i * 1.85 + rise * 1.65
-      const spacing = Math.min(2.15, 5.49 / n)
-      person.position.set(
-        (col - (n - 1) / 2) * spacing + 0.1 * sin(phase),
-        (rows ? (high ? 2.16 : 1.04) : 1.57) + 0.079 * sin(phase * 1.7),
-        0.16 * cos(phase),
-      )
-      person.position.y += rise * rise * 4.4
-      person.scale.setScalar(rows ? 0.57 : count > 3 ? 0.85 : 0.98)
-      person.rotation.set(-0.09, 0.31 * sin(phase * 1.16), 0.28 * cos(phase * 1.34))
-      for (const s of [0, 1]) {
-        const side = s ? 1 : -1
-        person.children[s + 1].rotation.z = side * (1.73 + 0.65 * sin(phase * 4 + side) + rise * 1.44)
-        person.children[s + 3].rotation.x = side * 0.59 * sin(phase * 5.2)
-      }
+      const p = motion.tank(t, i, count, rise)
+      person.position.set(p.x, p.y, p.z)
+      person.scale.setScalar(p.scale)
+      person.rotation.set(-0.09, p.yaw, p.roll)
+      person.children[1].rotation.z = p.left
+      person.children[2].rotation.z = p.right
+      person.children[3].rotation.x = -p.kick
+      person.children[4].rotation.x = p.kick
     })
   }
   function onDock(catches: Catch[], t: number) {

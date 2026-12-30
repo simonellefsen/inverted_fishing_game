@@ -7,7 +7,7 @@ import { hat } from './angler'
 import { holdingTank } from './tank'
 import { pullFromDock, quarry, spray, resurface } from './finale'
 import { lure, swimmer } from './swimmer'
-import { Game, flightTime, landingTime, finale } from './game'
+import { Game, finale } from './game'
 import {
   bake,
   ball,
@@ -22,7 +22,6 @@ import {
   cos,
   clamp,
   mix,
-  smooth,
   tau,
   random,
 } from './shape'
@@ -189,15 +188,14 @@ export function surface(renderer: T.WebGLRenderer) {
     const together = free && game.restoring
     const { aboveWater, level } = game
     const sequence = ending ? elapsed : -1
-    const deposit = stage === 'caught' && !game.finalCatch ? fade(elapsed, 0.57, 1.65) : 0
+    const cast = game.castPose
+    const { deposit, drop, lift, angle } = cast
     const catches = game.tank()
     if ((stage === 'caught' && deposit < 1) || ending) catches.pop()
     tank.onDock(catches, t)
     tank.root.visible = !free && !ended
-    const drop = free ? 1 : fade(sequence, finale.cast, finale.hook + 0.12)
     const win = stage === 'land' || stage === 'caught' || ending
     const flight = stage === 'flight'
-    const lift = stage === 'land' ? smooth(elapsed / landingTime) : Number(win)
     const portrait = clamp((1.78 - aspect) / 0.75)
     camera.aspect = aspect
     camera.fov = (Math.atan(Math.max(0.393, 0.587 / aspect)) * 360) / PI
@@ -264,29 +262,19 @@ export function surface(renderer: T.WebGLRenderer) {
       lostHat.rotation.set(0.05, -0.21 + 0.23 * sin(t * 0.65), 0.105 * sin(t * 1.8))
     }
     camera.updateProjectionMatrix()
-    const windup = 0.737 + game.power * 0.29
-    const swing = mix(windup, 0.206, smooth(elapsed / 0.52))
-    const angle = flight ? swing : win ? mix(0.24, 1.036, lift) : stage === 'power' ? windup : 0.737
     const end = fish.update(t, angle, lift * (1 - drop), win && !ending, level, panic, drop)
     fish.snare(sequence, beast.localToWorld(v(0, -0.87, 1.67)))
     line.visible = float.visible = !ended && drop < 1
     thread.color.set('#45403b').lerp(reflectedThread, night)
     floatWhite.emissiveIntensity = night * 0.8
     floatRed.emissiveIntensity = night * 0.85
-    float.position.copy(end).add(v(0.14 * sin(t * 1.52), -2.36, 0.017))
-    const target = v(1.24 + game.power * 1.9, 0.03, -game.distance)
+    float.position.copy(end).add(v(cast.offset_x, -2.36, 0.017))
+    const target = v(cast.target_x, 0.03, -game.distance)
     if (flight) {
-      const frac = clamp(elapsed / flightTime)
-      float.position.lerp(target, smooth(frac))
-      float.position.y += sin(PI * frac) * 2
+      float.position.lerp(target, cast.travel)
+      float.position.y += cast.arc
     }
-    if (win) {
-      float.position
-        .copy(target)
-        .lerp(v(-0.042 + 0.063 * sin(t * 3), 2.56 + 0.07 * cos(t * 5), 0.44), lift)
-      float.position.y += sin(PI * lift) * 1.71
-      float.position.add(v(1.37 * drop, -3.12 * drop * drop, -1.62 * drop))
-    }
+    if (win) float.position.set(cast.x, cast.y, cast.z)
     const b = float.position.clone().sub(end)
     line.position.copy(end).lerp(float.position, 0.5)
     line.scale.y = b.length()
@@ -307,10 +295,10 @@ export function surface(renderer: T.WebGLRenderer) {
       catchModel.pose(game.swimmerId, t, 1, true)
       catchModel.root.position.copy(float.position).add(v(0.034, -0.694, 0.031))
       catchModel.root.position.lerp(tank.root.position.clone().add(v(0, 0.39, 0)), deposit)
-      catchModel.root.position.y += 1.48 * sin(PI * deposit)
+      catchModel.root.position.y += 1.48 * cast.bounce
       catchModel.root.scale.setScalar(mix(0.76, 0.19, deposit))
-      catchModel.root.rotation.z = 0.16 * sin(t * 4.3) + 0.91 * sin(PI * deposit)
-      catchModel.root.rotation.y = -0.27 + 0.42 * cos(t * 2.7)
+      catchModel.root.rotation.z = cast.roll
+      catchModel.root.rotation.y = cast.yaw
     }
     const wx = 4.2 + portrait * 0.14 + 0.28 * sin(t * 0.71)
     const wz = -3.43 + cos(t * 0.73) * 0.42

@@ -1,3 +1,4 @@
+import { benchmark } from './benchmark'
 import './style.css'
 import * as T from 'three'
 import { Game, endings, swimmers, finale, tankSize, rescueCrewSize } from './game'
@@ -64,7 +65,8 @@ if (!canvas.getContext('webgl2', { antialias: true })) {
   throw new Error('WebGL 2 unavailable')
 }
 const renderer = new T.WebGLRenderer({ canvas, antialias: true })
-el('view').appendChild(canvas)
+const view = el('view')
+view.appendChild(canvas)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFShadowMap
 const dock = surface(renderer)
@@ -74,18 +76,28 @@ let inspecting = false,
   page = 0,
   tankTime = 0
 function resize() {
-  const width = inspecting ? glass.clientWidth : innerWidth
-  const height = inspecting ? glass.clientHeight : innerHeight
+  const host = inspecting ? glass : view
+  const width = host.clientWidth,
+    height = host.clientHeight
   if (!width || !height) return
-  renderer.setPixelRatio(
-    Math.min(window.devicePixelRatio, isTouch ? 1.5 : 1.75, Math.sqrt(2950000 / (width * height))),
+  const ratio = Math.min(
+    window.devicePixelRatio,
+    isTouch ? 1.5 : 1.75,
+    Math.sqrt(2950000 / (width * height)),
   )
-  renderer.setSize(width, height)
+  if (canvas.width === Math.floor(width * ratio) && canvas.height === Math.floor(height * ratio)) return
+  renderer.setPixelRatio(ratio)
+  renderer.setSize(width, height, false)
 }
 resize()
+// WebKit can deliver the window event before it commits the new layout.
+const observer = new ResizeObserver(resize)
+observer.observe(view)
+observer.observe(glass)
 window.addEventListener('resize', resize)
 const gallery = endingGallery(game, sound, renderWorld, canvas, mute)
 const preview = new Game()
+const perf = benchmark(canvas, renderWorld, () => renderWorld(inMenu() ? preview : game))
 const menu = el('mainMenu')
 const confirmNew = el('confirmNew') as HTMLDialogElement
 const resume = el('continueGame') as HTMLButtonElement
@@ -147,7 +159,7 @@ function close() {
   panel.close()
   if (inspecting) {
     inspecting = false
-    el('view').append(canvas)
+    view.append(canvas)
     panel.classList.remove('tank')
     resize()
   }
@@ -172,7 +184,7 @@ function open(book = false) {
     glass.append(canvas)
     el('stats').textContent = game.log.length
       ? game.log.length + ' caught · ' + game.uniqueCount + ' of ' + swimmers.length + ' found'
-      : 'No catches yet. Try casting at different distances to find all six swimmers.'
+      : 'No catches yet. Try casting at different distances to find all twelve swimmers.'
     showPage()
   }
   panel.showModal()
@@ -226,7 +238,7 @@ function showPage() {
       const index = game.log.length - page * tankSize - i - 1
       no.textContent = '#' + (index + 1)
       no.style.borderLeftColor = person.shirt
-      name.textContent = person.name
+      name.textContent = person.name + ' · ' + person.job
       size.textContent = c.length + ' cm · ' + c.mass + ' g'
       const details = document.createElement('div')
       details.append(name, size)
@@ -297,6 +309,7 @@ el('sound').onclick = () => {
 let pointer: number | undefined
 window.addEventListener('pointerdown', (e) => {
   if (
+    perf.active ||
     inMenu() ||
     e.button !== 0 ||
     game.paused ||
@@ -350,7 +363,7 @@ for (const button of [cast, el('cut')])
   })
 window.addEventListener('contextmenu', (e) => e.preventDefault())
 window.addEventListener('keydown', (e) => {
-  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || panel.open) return
+  if (perf.active || e.repeat || e.ctrlKey || e.altKey || e.metaKey || panel.open) return
   if (gallery.active) {
     if (e.code === 'KeyG') gallery.back()
     if (e.code === 'KeyM') gallery.mute()
@@ -381,6 +394,7 @@ window.addEventListener('keyup', (e) => {
   if (!gallery.active && !inMenu() && (e.code === 'Space' || e.code === 'Enter')) game.release()
 })
 function blur() {
+  if (perf.active) return
   if (gallery.active) {
     gallery.pause()
     return
@@ -565,6 +579,10 @@ let previous = performance.now()
 function draw(now: number) {
   const dt = Math.max(0, Math.min(0.1, (now - previous) / 1000))
   previous = now
+  if (perf.active) {
+    perf.draw(now)
+    return
+  }
   if (gallery.active) {
     gallery.draw(dt)
     return
@@ -589,7 +607,7 @@ function draw(now: number) {
 }
 renderer.setAnimationLoop(draw)
 
-function renderWorld(round: Game, aspect = innerWidth / innerHeight) {
+function renderWorld(round: Game, aspect = canvas.width / canvas.height) {
   const deep = round.deep
   const world = deep ? underwater : dock
   world.update(round, aspect)

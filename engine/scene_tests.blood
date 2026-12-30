@@ -1,0 +1,48 @@
+namespace fishing
+
+test "cast lands on its cue and reaches the apex halfway through flight" {
+    let pose = CastPose {}
+    cast(mut pose, 0.0, 0.75, 0.0, .Flight, 0.0)
+    assert pose.arc == 0.0 && pose.travel == 0.0
+    cast(mut pose, 0.0, 0.75, 0.44, .Flight, 0.0)
+    assert pose.arc == 2.0 && pose.travel == 0.5
+    cast(mut pose, 0.0, 0.75, 0.88, .Flight, 0.0)
+    assert pose.arc == 0.0 && pose.travel == 1.0
+    cast(mut pose, 0.0, 0.75, 1.65, .Caught, 1.0)
+    assert pose.deposit == 0.0
+}
+
+test "spray follows gravity and recoil lets the hook fall" {
+    let out: Vec<f64> = [0.0, 0.0, 0.0]
+    let velocity: Vec<f64> = [1.0, 3.0, -2.0]
+    droplets(mut out, velocity, 0.5)
+    assert out[0] == 0.5 && out[1] == 0.0 && out[2] == -1.0
+    let hook = SeverPose {}
+    sever(mut hook, 0.5)
+    assert hook.y < 0.0 && hook.recoil == 1.0
+}
+
+test "the hand reaches a moving hook without changing upper arm length" {
+    let arm = GripPose {}
+    grip(mut arm, 0.22, -0.32, 0.17)
+    let upper = std.f64.sqrt(arm.jx*arm.jx + arm.jy*arm.jy + arm.jz*arm.jz)
+    assert std.f64.abs(upper - 0.306) < 0.000001
+    assert std.f64.abs(arm.jx + arm.fx - 0.22) < 0.000001
+    assert std.f64.abs(arm.jy + arm.fy + 0.32) < 0.000001
+}
+
+test "each casting zone cycles through four distinct people" {
+    let s = Round {}
+    for i in 0..4 {
+        for zone in 0..3 {
+            s.stage = .Power
+            s.held = 1
+            s.power = (zone.to_f64() + 0.5) / 3.0
+            release(mut s)
+            let id = s.swimmer
+            assert id < 12 && id % 3 == zone.to_u32()
+            remember(mut s, id)
+        }
+    }
+    assert s.unique == 12 && s.zone_mask == 0
+}

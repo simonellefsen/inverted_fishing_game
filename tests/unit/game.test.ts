@@ -199,16 +199,17 @@ test('pausing stops the countdown and releases the reel', () => {
   g.tick(0.1)
   assert.ok(g.tension < 0.19)
 })
-test('all six swimmers can be logged and recovered at different frame rates', () => {
+test('all twelve swimmers can be logged and recovered at different frame rates', () => {
   for (const dt of [1 / 120, 1 / 30, 0.1]) {
     let g = new Game()
-    for (const power of [0, 0.45, 0.78, 0.27, 0.54, 1]) {
+    for (const power of [0, 0.45, 0.78, 0.27, 0.54, 1, 0, 0.5, 0.9, 0.1, 0.42, 0.73]) {
+      if (g.catchesToday === 6) g.newMorning()
       land(bite(power, g), dt)
       g.press()
       assert.equal(g.stage, 'ready')
       assert.equal(g.tension, 0)
       assert.equal(g.progress, 0)
-      g = new Game(readLog(JSON.stringify(g.log)))
+      g = new Game(readLog(JSON.stringify(g.log)), g.dawn)
     }
     assert.equal(new Set(g.log.map((c) => c.id)).size, swimmers.length)
   }
@@ -234,7 +235,7 @@ test('nightfall follows catches, including repeats, even if the player immediate
     assert.equal(game.dread, saved.dread)
   }
   assert.equal(lines.size, 6)
-  assert.equal(new Set(game.log.map((c) => c.id)).size, 2)
+  assert.equal(new Set(game.log.map((c) => c.id)).size, 4)
 })
 test('only landing the seventh catch starts the ending and cast input cannot skip it', () => {
   const g = new Game()
@@ -462,7 +463,7 @@ test('three releases bring the swimmers back to cut the line on the seventh land
   assert.equal(g.stage, 'ending')
   assert.deepEqual(
     g.crew.map((c) => c.id),
-    [0, 2, 4],
+    [0, 2, 7],
   )
   assert.equal(g.releaseSwimmer(6), false)
   g.tick(finale.cutStart)

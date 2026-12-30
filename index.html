@@ -20,13 +20,17 @@
       <div id="view" aria-hidden="true"></div>
       <div id="shade"></div>
       <div id="cover">
-        <span id="engineTag"
-          ><svg viewBox="0 0 20 24" aria-hidden="true">
+        <button id="engineTag" aria-label="Blood WASM performance test" aria-haspopup="dialog">
+          <svg viewBox="0 0 20 24" aria-hidden="true">
             <path fill="#ff704b" stroke="none" d="M10 1C8 6 2 11 2 15a8 8 0 0 0 16 0c0-4-6-9-8-14Z" />
             <path d="M6 15q0 3 3 4" stroke="#fff4d8" />
           </svg>
-          Blood <span>WASM</span></span
-        >
+          Blood <span>WASM</span
+          ><svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 19a10 10 0 1 1 18 0Z M12 16l5-8" stroke-linecap="round" />
+          </svg>
+          Test
+        </button>
         <h1 aria-label="Fishing Inversion">
           <svg viewBox="0 0 310 160" aria-hidden="true">
             <defs>
@@ -281,6 +285,24 @@
           </div>
         </section>
       </dialog>
+      <dialog id="benchmark" class="prompt" aria-label="Performance test">
+        <section id="benchCard">
+          <div class="overline">Blood WASM · Performance test</div>
+          <h2 id="benchTitle">How smooth is your lake?</h2>
+          <p id="benchNote">
+            A 16-second test on the dock and underwater. Keep your phone steady in one orientation. Your
+            game and saves stay untouched.
+          </p>
+          <dl id="benchResults"></dl>
+          <button class="primary" id="benchStart">Run test</button>
+          <button class="secondary" id="benchBack">Back</button>
+        </section>
+        <section id="benchLive" hidden>
+          <span id="benchStage">Warming up</span>
+          <button id="benchCancel">Cancel</button>
+          <span id="benchProgress"></span>
+        </section>
+      </dialog>
       <dialog id="panel" aria-labelledby="heading">
         <button id="close" aria-label="Close">×</button>
         <h2 id="heading">Paused</h2>
@@ -310,6 +332,7 @@
           </p>
           <button class="primary" id="resume">Resume</button>
           <button class="secondary" id="toMenu">Main menu</button>
+          <button class="secondary" id="benchPause" aria-haspopup="dialog">Performance test</button>
           <button class="secondary" id="restart">Return to dock</button>
           <button class="secondary" id="morning" hidden>Start a new morning · Keep catch log</button>
         </section>
