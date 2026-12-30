@@ -243,6 +243,7 @@
       </button>
       <section id="action">
         <div id="gauge" hidden>
+          <div id="fightCue" hidden><span id="move"></span><strong id="beat"></strong></div>
           <div id="reading"><span id="meterName"></span><span id="meterValue"></span></div>
           <div class="track">
             <div id="bar"></div>
@@ -276,6 +277,10 @@
           <div id="model" aria-hidden="true"></div>
           <h2 id="fishName"></h2>
           <p id="profession"></p>
+          <section id="technique">
+            <strong id="styleName"></strong>
+            <p id="styleTip"></p>
+          </section>
           <p id="fishQuote"></p>
           <p id="record"></p>
         </section>
@@ -349,8 +354,8 @@
             </li>
           </ol>
           <p id="helpTip">
-            Red casts give you less time to hook. Helpers grab hands or legs. Ease off on hard pulls,
-            then reel to stop the rescue.
+            “Brace” warns of a surge. Ease when warned, then reel during the lull. Helpers can free a
+            swimmer if you leave the line slack.
           </p>
           <button class="primary" id="resume">Resume</button>
           <button class="secondary" id="toMenu">Main menu</button>

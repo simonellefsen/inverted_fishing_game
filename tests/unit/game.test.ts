@@ -778,7 +778,12 @@ test('leg pulls take distance and fierce rescuers tug harder and escape sooner',
   )
   const pulls = games.map((g) => {
     g.press()
-    for (let i = 0; i < 90; i++) g.tick(1 / 60)
+    // Ease just before the first strong stroke so even Arthur stays hooked.
+    g.tick(1.1)
+    g.release()
+    g.tick(0.3)
+    g.press()
+    g.tick(0.1)
     assert.equal(g.stage, 'reel')
     const tension = g.tension
     g.tick(0.08)

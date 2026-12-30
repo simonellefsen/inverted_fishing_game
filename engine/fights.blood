@@ -1,0 +1,89 @@
+namespace fishing
+
+// Times are seconds from hooking. The next stroke is announced before it
+// loads the rod. Never use wall time or frame counts for a swimmer's rhythm.
+@derive(Copy)
+priv struct Fight {
+    pace: f64 = 1.0
+    force: f64 = 1.0
+    active: bool = false
+    winding: bool = false
+    tug: f64 = 0.0
+}
+
+priv fn stroke(t: f64, start: f64, duration: f64, force: f64, pace: f64) -> Fight {
+    let age = t - start
+    let active = age >= 0.0 && age < duration
+    let winding = age >= -0.32 && age < 0.0
+    // Draw back before pulling. The lure and wrist follow the same offset.
+    let lean = fade(age, -0.32, 0.0)
+    let drive = fade(age, 0.0, 0.12)
+    let relax = fade(age, duration - 0.12, duration)
+    let tug = force * (-0.06 * lean + 0.23 * drive - 0.17 * relax)
+    Fight { pace, force, active, winding, tug }
+}
+
+priv fn struggle(s: Round) -> Fight {
+    if s.stage != .Reel { return Fight {} }
+    let t = s.elapsed
+    match s.swimmer {
+        0 => { // Milo, lifeguard: two kicks, then glide.
+            let beat = cycle(t, 3.05)
+            if beat < 1.84 { stroke(beat, 1.46, 0.32, 0.91, 1.0) }
+            else { stroke(beat, 2.25, 0.40, 1.08, 1.0) }
+        },
+        1 => stroke(cycle(t, 2.90), 1.93, 0.52, 0.65, 1.22), // June patrols slowly.
+        2 => { // Arthur uses a tight line against the angler.
+            let force: f64 = if s.tension > 0.53 { 1.21 } else { 0.87 }
+            stroke(cycle(t, 2.25), 1.46, 0.68, force, 0.98)
+        },
+        3 => stroke(cycle(t, 2.88), 1.25, 0.96, 1.16, 0.94), // Bea dives deep.
+        4 => stroke(cycle(t, 2.52), 1.04, 0.66, 1.04, 0.85), // Otis braces against the line.
+        5 => { // Nina tests the current with a short dart before a longer one.
+            let beat = cycle(t, 3.45)
+            if beat < 1.5 { stroke(beat, 0.92, 0.28, 0.66, 1.06) }
+            else { stroke(beat, 2.10, 0.65, 0.95, 1.06) }
+        },
+        6 => { // Gil folds after an opening bluff.
+            if t < 1.45 { stroke(t, 0.83, 0.40, 1.05, 0.95) }
+            else { stroke(cycle(t - 1.45, 3.2), 1.85, 0.37, 0.51, 1.35) }
+        },
+        7 => stroke(cycle(t, 1.52), 0.95, 0.27, 0.54, 1.28), // Pearl's gentle pulse.
+        8 => { // Finn hauls twice like a firefighter pulling hose.
+            let beat = cycle(t, 3.28)
+            if beat < 1.68 { stroke(beat, 0.95, 0.62, 1.22, 0.90) }
+            else { stroke(beat, 2.12, 0.58, 1.30, 0.90) }
+        },
+        9 => { // Marina sprints harder on the last lap.
+            let force: f64 = if s.progress >= 0.65 { 1.46 } else { 1.16 }
+            stroke(cycle(t, 1.85), 0.96, 0.58, force, 0.86)
+        },
+        10 => stroke(cycle(t, 1.38), 0.86, 0.31, 1.02, 0.97), // Ray's clockwork ratchet.
+        _ => { // Coral pauses, then adds a surprise follow-up.
+            let beat = cycle(t, 3.78)
+            if beat < 2.42 { stroke(beat, 1.94, 0.42, 0.72, 1.11) }
+            else { stroke(beat, 2.84, 0.39, 1.21, 1.11) }
+        },
+    }
+}
+
+test "the angler counters high tension and the athlete accelerates near shore" {
+    let s = Round { stage: .Reel, swimmer: 2, elapsed: 1.55, tension: 0.45 }
+    let low = struggle(s)
+    s.tension = 0.60
+    assert low.active && struggle(s).force > low.force
+    s.swimmer = 9
+    s.elapsed = 1.2
+    let early = struggle(s)
+    s.progress = 0.65
+    assert early.active && struggle(s).force > early.force
+}
+
+test "a firefighter and a nurse load the same line differently" {
+    let s = Round { stage: .Reel, swimmer: 8, elapsed: 1.10 }
+    let haul = struggle(s)
+    s.swimmer = 7
+    let pulse = struggle(s)
+    assert pulse.active && haul.active && haul.force > 2.0 * pulse.force
+    assert haul.tug > pulse.tug
+}

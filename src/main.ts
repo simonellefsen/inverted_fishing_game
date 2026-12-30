@@ -482,7 +482,9 @@ function ui(deep: boolean) {
             ? 'Hurry, the line is going slack!'
             : warning
               ? held
-                ? 'The line is too tight!'
+                ? game.winding
+                  ? 'A pull is coming!'
+                  : 'The line is too tight!'
                 : 'Let tension fall'
               : tapping
                 ? held
@@ -506,15 +508,17 @@ function ui(deep: boolean) {
     const saved = stage === 'rescued'
     const status = saved
       ? name + ' saved them!'
-      : name + (game.legPull ? ' grabs a leg!' : ' grabs a hand!')
+      : game.help < 1
+        ? name + ' swims in!'
+        : name + (game.legPull ? ' grabs a leg!' : ' grabs a hand!')
     const info = saved
       ? ''
       : game.rescue > 0
         ? 'Reel to stop the rescue'
         : game.aggressive
-          ? game.fighting
-            ? 'Hard pull! Ease off'
-            : 'Brace for a hard pull'
+          ? game.fighting && game.help === 1
+            ? 'Extra strain on the line'
+            : 'Strong rescuer'
           : game.legPull
             ? 'Slack costs extra distance'
             : 'Slack lets them escape'
@@ -585,6 +589,17 @@ function ui(deep: boolean) {
       el('quote').textContent = ''
     }
     el('total').textContent = String(game.log.length)
+  }
+  el('fightCue').hidden = !reel
+  if (reel) {
+    const opponent = swimmers[game.swimmerId]
+    const move = opponent.name + ' · ' + opponent.style
+    if (el('move').textContent !== move) el('move').textContent = move
+    const beat = game.fighting ? 'Surge' : game.winding ? 'Brace' : 'Lull'
+    if (el('beat').textContent !== beat) {
+      el('beat').textContent = beat
+      el('beat').className = game.fighting ? 'pull' : game.winding ? 'brace' : ''
+    }
   }
   if (reel || power || bite) {
     const fill = reel ? tension : power ? game.power : 1 - game.elapsed / game.biteWindow

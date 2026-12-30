@@ -8,6 +8,9 @@ export const swimmers = [
   {
     name: 'Milo',
     job: 'Lifeguard',
+    style: 'Rescue kick',
+    difficulty: 'Medium',
+    tip: 'Two quick kicks, then a glide. Reel after the second kick.',
     quote: '“There were twelve of us in the water.”',
     skin: '#e39864',
     hair: '#66301e',
@@ -16,6 +19,9 @@ export const swimmers = [
   {
     name: 'June',
     job: 'Park ranger',
+    style: 'Trail patrol',
+    difficulty: 'Easy',
+    tip: 'One gentle pull per patrol. Reel during the long pauses.',
     quote: '“It knew my name before I got in.”',
     skin: '#975436',
     hair: '#281925',
@@ -24,6 +30,9 @@ export const swimmers = [
   {
     name: 'Arthur',
     job: 'Retired angler',
+    style: 'Counterstrike',
+    difficulty: 'Medium',
+    tip: 'He uses tension against you. Ease early before his counter.',
     quote: '“I used to sit on that dock.”',
     skin: '#f6ae86',
     hair: '#e9e3cf',
@@ -32,6 +41,9 @@ export const swimmers = [
   {
     name: 'Bea',
     job: 'Dive instructor',
+    style: 'Deep dive',
+    difficulty: 'Hard',
+    tip: 'She dives for almost a second. Reel as she surfaces.',
     quote: '“Whatever you do, don’t look down.”',
     skin: '#cf8058',
     hair: '#501815',
@@ -40,6 +52,9 @@ export const swimmers = [
   {
     name: 'Otis',
     job: 'Boat builder',
+    style: 'Anchor drag',
+    difficulty: 'Hard',
+    tip: 'He braces against the line. Expect slow progress even between pulls.',
     quote: '“It keeps the ones that scream.”',
     skin: '#8d5033',
     hair: '#251927',
@@ -48,6 +63,9 @@ export const swimmers = [
   {
     name: 'Nina',
     job: 'Lake biologist',
+    style: 'Current test',
+    difficulty: 'Medium',
+    tip: 'A quick dart tests the current before a longer burst.',
     quote: '“You can still put me back.”',
     skin: '#ffb18b',
     hair: '#202036',
@@ -56,6 +74,9 @@ export const swimmers = [
   {
     name: 'Gil',
     job: 'Businessman',
+    style: 'Bluff',
+    difficulty: 'Easy',
+    tip: 'His opening bid is his strongest. Wait it out.',
     fin: '#28c7f5',
     quote: '“I thought we had a deal.”',
     skin: '#be774c',
@@ -65,6 +86,9 @@ export const swimmers = [
   {
     name: 'Pearl',
     job: 'Nurse',
+    style: 'Pulse',
+    difficulty: 'Easy',
+    tip: 'Her heartbeat sets a gentle rhythm. Reel between pulses.',
     fin: '#ff8d97',
     quote: '“That heartbeat isn’t mine.”',
     skin: '#854632',
@@ -74,6 +98,9 @@ export const swimmers = [
   {
     name: 'Finn',
     job: 'Firefighter',
+    style: 'Hose haul',
+    difficulty: 'Expert',
+    tip: 'Two heavy hauls. Leave room for the harder second pull.',
     fin: '#ffb125',
     quote: '“I can smell smoke underwater.”',
     skin: '#edad72',
@@ -83,6 +110,9 @@ export const swimmers = [
   {
     name: 'Marina',
     job: 'Athlete',
+    style: 'Final sprint',
+    difficulty: 'Expert',
+    tip: 'Her sprints hit harder after 65% reeled. Keep tension low.',
     fin: '#44ffdf',
     quote: '“The finish line keeps moving.”',
     skin: '#9a5134',
@@ -92,6 +122,9 @@ export const swimmers = [
   {
     name: 'Ray',
     job: 'Engineer',
+    style: 'Ratchet',
+    difficulty: 'Hard',
+    tip: 'Short, evenly spaced jolts. Reel between clicks.',
     fin: '#58c5f9',
     quote: '“I built this dock. It never had a basement.”',
     skin: '#d99058',
@@ -101,6 +134,9 @@ export const swimmers = [
   {
     name: 'Coral',
     job: 'Professor',
+    style: 'Pop quiz',
+    difficulty: 'Medium',
+    tip: 'A long pause, a gentle tug, then a much stronger follow-up.',
     fin: '#cf88fb',
     quote: '“I counted the teeth. Then I counted again.”',
     skin: '#f4b597',

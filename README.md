@@ -37,6 +37,8 @@ Launch the game online once from the home screen so it can cache the game for of
 2. **Wait.** Let the lure sink. Press when **Hook!** appears.
 3. **Reel.** Hold to pull the swimmer in. Release when the tension rises or the swimmer fights back. The blue bar tracks your progress. Leave the line slack for too long and the swimmer gets away.
 
+Each profession has its own [fighting style](engine/fights.blood). **Brace** gives you 0.32 seconds of notice before a **Surge**. Follow the tension warning to ease off, then reel during the **Lull**. Milo kicks twice before gliding. Arthur pulls harder against a tight line. Marina saves her strongest sprints for the final 35%. After a catch, open **Collection** to see that swimmer’s difficulty and a tip for next time.
+
 On the first catch and every other catch that day, a second swimmer joins the fight. Pearl grabs a hand. Gil pulls on a leg, costing you extra distance if you let the line go slack. Fierce helpers like Finn and Marina yank harder during struggles and free their friends faster. If the line goes slack, the rescue meter starts filling. Reel to interrupt the rescue or let the pair swim away. Rescues don’t count as catches.
 
 Tap the **glass tank** on the dock or the tank icon to see the last seven catches. Use the arrows to browse older catches. Choose **Release** beside a name to let that swimmer go. Their entry stays in your log and still counts toward the seventh catch. Each release fills a heart, up to three per in-game day. Swimmers from older pages count toward the three hearts. After that, the tank shows how many of the current round’s seven catches are free.

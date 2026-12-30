@@ -43,6 +43,7 @@ pub struct Round {
     reach: f64 = 0.0
     tow: f64 = 0.0
     grip: f64 = 0.0
+    tug: f64 = 0.0
     assist: f64 = 0.0
     safe_time: f64 = 0.0
     surface_time: f64 = 0.0
@@ -61,6 +62,7 @@ pub struct Round {
     swimmer: u32 = 0
     can_cut: u32 = 0
     choice: u32 = 0
+    winding: u32 = 0
     fighting: u32 = 0
     perfect: u32 = 0
     flop: u32 = 0
@@ -120,9 +122,6 @@ priv fn aggressive(id: u32) -> bool {
     id == 0 || id == 3 || id == 8 || id == 9 || id == 10
 }
 
-priv fn fighting(s: Round) -> bool {
-    s.stage == .Reel && cycle(s.elapsed, 2.25) > 1.46
-}
 
 priv fn assistance(s: Round) -> f64 {
     if s.stage == .Rescued { return 1.0 }
@@ -169,7 +168,10 @@ priv fn describe(mut s: Round) {
     let r = Rules {}
     s.dread = dread(s)
     s.help = assistance(s)
-    s.fighting = flag(fighting(s))
+    let stroke_now = struggle(s)
+    s.fighting = flag(stroke_now.active)
+    s.winding = flag(stroke_now.winding)
+    s.tug = stroke_now.tug
     s.perfect = flag(perfect(s))
     s.flop = flag(flop(s.power))
     s.bite_window = if perfect(s) { 2.45 } else if flop(s.power) { 1.1 } else { 1.75 }
@@ -204,7 +206,7 @@ priv fn describe(mut s: Round) {
         (s.stage != .Caught || s.last != 0))
     // Different thresholds for easing and reeling keep the touch prompt stable.
     let limit = if s.held != 0 {
-        if s.fighting != 0 { 0.48 } else { 0.68 }
+        if s.fighting != 0 { 0.48 } else if s.winding != 0 { 0.54 } else { 0.68 }
     } else if s.fighting != 0 { 0.18 } else { 0.33 }
     s.warning = flag(s.stage == .Reel && s.tension > limit)
     s.slack_warning = flag(s.stage == .Reel && s.slack > 1.0)
@@ -298,12 +300,13 @@ priv fn reel(mut s: Round, dt: f64) {
     let joined = assistance(s) == 1.0
     let fierce = joined && aggressive(s.helper)
     if s.held != 0 {
-        let fight = fighting(s)
-        let tension = if fight && fierce { 1.32 } else if fight { 0.95 } else { 0.37 + (0.45 - 0.37) * s.power }
+        let style = struggle(s)
+        let fight = style.active
+        let tension = if fight && fierce { style.force + 0.32 } else if fight { style.force } else { 0.37 + (0.45 - 0.37) * s.power }
         let speed: f64 = if perfect(s) { 0.36 } else { 0.29 }
         let drag: f64 = if fight && fierce { 0.12 } else if fight { 0.45 } else { 1.0 }
         s.tension += dt * tension
-        s.progress += dt * speed * drag
+        s.progress += dt * speed * drag * style.pace
         s.slack = 0.0
     } else {
         s.tension = clamp(s.tension - dt * 0.83)

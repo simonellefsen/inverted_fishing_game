@@ -370,6 +370,7 @@ export function depths(angler: Quarry) {
       saved ? fade(elapsed, 0, 0.78) : 0,
       Number(game.legPull),
       Number(game.aggressive),
+      game.tug,
     )
     const { hook_x: x, hook_y: y } = swim
     hook.position.set(x, y, 0)

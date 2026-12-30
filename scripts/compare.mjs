@@ -89,7 +89,15 @@ for (const hz of [30, 60, 120])
           game[press]()
           let remaining = 12 * hz
           while (game.stage === 'reel' && --remaining) {
-            const limit = game.held ? (game.fighting ? 0.48 : 0.68) : game.fighting ? 0.18 : 0.33
+            const limit = game.held
+              ? game.fighting
+                ? 0.48
+                : game.winding
+                  ? 0.54
+                  : 0.68
+              : game.fighting
+                ? 0.18
+                : 0.33
             if (game === b) assert.equal(b.warning, b.tension > limit)
             if (game.held && (game.fighting || game.tension > 0.66)) game[release]()
             else if (!game.held && !game.fighting && game.tension < 0.3) game[press]()

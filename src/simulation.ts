@@ -395,6 +395,12 @@ export class Simulation {
   get lastChoice() {
     return this.u[U.choice] !== 0
   }
+  get winding() {
+    return this.u[U.winding] !== 0
+  }
+  get tug() {
+    return this.f[F.tug]
+  }
   get fighting() {
     return this.u[U.fighting] !== 0
   }

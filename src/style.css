@@ -1864,3 +1864,58 @@ blockquote {
     left: 16px;
   }
 }
+
+#fightCue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: clamp(14px, 4vw, 16px);
+  color: var(--cream);
+  gap: 4px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #ffffff36;
+}
+#beat {
+  border-radius: 1em;
+  background: #86f1de;
+  color: #102e41;
+  padding: 2px 10px;
+}
+#beat.brace {
+  background: #ffdf80;
+}
+#beat.pull {
+  background: #ff9367;
+}
+#technique {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #082339;
+  color: #c1faff;
+  font-size: 16px;
+}
+#styleName {
+  color: var(--gold);
+  font-size: 18px;
+}
+#styleTip {
+  margin-top: 4px;
+}
+#profile #model {
+  width: min(100%, 34dvh);
+}
+@media (max-height: 500px) {
+  #fightCue {
+    font-size: 14px;
+    padding-bottom: 3px;
+    margin-bottom: 3px;
+  }
+  #profile #model {
+    width: 32%;
+  }
+  #technique {
+    margin-left: 36%;
+  }
+}

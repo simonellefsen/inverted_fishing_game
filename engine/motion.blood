@@ -127,17 +127,17 @@ pub struct SwimPose {
 }
 
 @export("swim")
-pub fn swim(mut out: SwimPose, t: f64, elapsed: f64, dip: f64, narrow: f64, assist: f64, rescue: f64, progress: f64, bite: f64, tow: f64, grip: f64, reach: f64, freed: f64, legs: f64, fierce: f64) {
+pub fn swim(mut out: SwimPose, t: f64, elapsed: f64, dip: f64, narrow: f64, assist: f64, rescue: f64, progress: f64, bite: f64, tow: f64, grip: f64, reach: f64, freed: f64, legs: f64, fierce: f64, tug: f64) {
     let x = (0.5 + (1.0 - dip)*0.71)*narrow + 0.075 * std.f64.sin(t*2.9) + 0.64 * assist - 0.22 * rescue
     let y = 2.76 - 1.955*dip + bite*(-0.31 + 0.095*std.f64.sin(elapsed*13.0)) + 0.34*progress
     let jerk = fierce * grip * (1.0 - tow) * (0.5 + 0.5 * std.f64.sin(t*11.0))
     let pull = legs * grip
-    out.hook_x = x - 0.12 * jerk
-    out.hook_y = y + 3.8 * freed - 0.09 * jerk
-    out.x = mix(-1.28*narrow, x - 0.48, reach) - tow*2.35 - 0.12 * jerk
-    out.y = -0.19 + 0.084*std.f64.sin(t*3.0) + progress*0.32 - tow*1.23 - 0.09 * jerk
+    out.hook_x = x - 0.12 * jerk - tug * 0.42
+    out.hook_y = y + 3.8 * freed - 0.09 * jerk - tug
+    out.x = mix(-1.28*narrow, x - 0.48, reach) - tow*2.35 - 0.12 * jerk - tug * 0.42
+    out.y = -0.19 + 0.084*std.f64.sin(t*3.0) + progress*0.32 - tow*1.23 - 0.09 * jerk - tug
     out.z = -tow*3.1
-    out.roll = 0.12 + 0.21*std.f64.sin(t*3.38) + 0.31*(1.0 - dip) + 0.19*grip + 0.66*tow - 0.56*pull - 0.16*jerk
+    out.roll = 0.12 + 0.21*std.f64.sin(t*3.38) + 0.31*(1.0 - dip) + 0.19*grip + 0.66*tow - 0.56*pull - 0.16*jerk - tug*0.68
     out.yaw = 0.4 + 0.2*std.f64.sin(t*3.0)
     out.helper_roll = -0.98*(1.0 - assist) - 0.25*assist + 0.17*std.f64.sin(t*5.0) + 1.19*tow + 0.68*pull - 0.34*jerk
 }
