@@ -107,3 +107,54 @@ test "the relay gets faster near the dock while the opening bid fades" {
     s.elapsed = 3.0
     assert technique(s).pull < bid.pull
 }
+
+// The returning swimmers use the same tools and rhythms as a mid-cast rescue.
+// Their effort is driven by the ending clock, so replaying a saved crew doesn't
+// need a live reel, a random seed or the original display frame rate.
+@repr(C) @derive(Copy)
+pub struct TowPose {
+    gap: f64 = 0.0
+    lift: f64 = 0.0
+    drive: f64 = 0.0
+    progress: f64 = 0.0
+    arrive: f64 = 0.0
+    haul: f64 = 0.0
+    buoyancy: f64 = 0.0
+    tilt: f64 = 0.0
+}
+
+@export("tow")
+pub fn tow(mut out: TowPose, id: u32, slot: u32, elapsed: f64, age: f64) {
+    let r = Rules {}
+    let start = r.underwater + 0.16 + 0.17 * slot.to_f64()
+    let meet = r.rescue_cut - if slot == 0 { 0.33 } else { 0.06 }
+    let time = std.f64.min(elapsed, r.rescue_cut) + age
+    let arrive = fade(time, start, meet)
+    let work = std.f64.max(0.0, time - meet + 0.44)
+    let progress = fade(work, 0.0, 2.4)
+    let aid = technique(Round {
+        helper: id, elapsed: 1.4 + work, rescue: progress,
+        tension: 0.18 * (1.0 - fade(work, 0.0, 0.9)),
+        progress: fade(work, 0.0, 1.7)
+    })
+    let force = fade(arrive, 0.55, 1.0) * (aid.rate + aid.strain + aid.pull)
+    out.arrive = arrive
+    out.progress = progress
+    out.gap = aid.gap
+    out.drive = aid.drive
+    out.lift = aid.lift
+    out.haul = force * (0.36 + 0.64 * aid.drive)
+    out.buoyancy = force * (0.055 + aid.lift * 0.55)
+    out.tilt = if aid.legs { -0.26 } else { 0.18 }
+}
+
+test "returning swimmers pull with their own tools only after arrival" {
+    let p = TowPose {}
+    tow(mut p, 3, 0, 5.38, 0.0)
+    assert p.arrive == 0.0 && p.haul == 0.0 && p.buoyancy == 0.0
+    tow(mut p, 3, 0, 8.07, 1.5)
+    let lift = p.buoyancy
+    assert p.arrive == 1.0 && p.drive > 0.8
+    tow(mut p, 6, 0, 8.07, 1.5)
+    assert p.buoyancy < lift && p.tilt < 0.0
+}

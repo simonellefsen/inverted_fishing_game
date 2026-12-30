@@ -122,7 +122,7 @@ function motionBindings() {
     const { size, floats, words } = layout(type)
     if (Object.keys(words).length) throw Error('Non-floating pose ' + type)
     const params = args.split(', ').map((field) => {
-      const match = field.match(/^(?:double|fishing_Stage) (\w+)$/)
+      const match = field.match(/^(?:double|uint32_t|fishing_Stage) (\w+)$/)
       if (!match) throw Error('Unsupported motion input ' + field)
       return match[1]
     })

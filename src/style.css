@@ -1926,3 +1926,48 @@ blockquote {
     margin-left: 36%;
   }
 }
+
+#returning {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  bottom: max(6%, calc(env(safe-area-inset-bottom) + 10px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  width: max-content;
+  max-width: 96vw;
+  font-size: clamp(12px, 3.35vw, 17px);
+  text-align: center;
+  color: var(--cream);
+  text-shadow: 0 2px 3px #010519;
+  padding: 9px 0;
+  background: #061727cc;
+  border-radius: 17px;
+  border: 1px solid #87d7d766;
+}
+#returning span {
+  flex: 1 1 auto;
+  padding: 0 clamp(6px, 2.1vw, 22px);
+}
+#returning span + span {
+  border-left: 1px solid #87d7d755;
+}
+#returning strong {
+  display: block;
+  color: #9ff4e7;
+  font-size: 1.15em;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #returning {
+    bottom: 2%;
+    font-size: 12px;
+    padding: 4px 0;
+  }
+  #returning strong {
+    display: inline;
+    margin-right: 5px;
+  }
+}

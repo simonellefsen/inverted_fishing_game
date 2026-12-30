@@ -1,3 +1,4 @@
+import { motion } from '../../src/simulation.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Game, finale, type Catch, type Ending } from '../../src/game.ts'
@@ -132,4 +133,48 @@ test('invalid saved cards stay locked and other entries survive', () => {
   const copy = new Gallery(JSON.stringify(saved))
   assert.equal(copy.size, 1)
   assert.equal(copy.has('bait'), true)
+})
+
+test('all twelve rescuers contribute distinct strokes, with stable timing during replay', () => {
+  const styles = new Set<string>()
+  for (let id = 0; id < 12; id++) {
+    const poses = [0, 0.42, 0.75, 1.8].map((age) => ({ ...motion.tow(id, 0, finale.rescueCut, age) }))
+    for (const p of poses) {
+      assert.equal(p.arrive, 1)
+      assert.ok(p.gap > 0 && p.haul > 0)
+      assert.ok(Object.values(p).every(Number.isFinite))
+    }
+    styles.add(JSON.stringify(poses))
+  }
+  assert.equal(styles.size, 12)
+})
+
+test('the first rescue keeps duplicate tools in separate slots after a later release', () => {
+  const catches = log()
+  const ids = [8, 10, 3, 7, 10, 6, 0]
+  catches.forEach((c, i) => (c.id = ids[i]))
+  const game = new Game(catches)
+  for (const i of [1, 2, 4]) game.releaseSwimmer(i)
+  game.replayEnding()
+  game.tick(finale.rescueCut)
+  game.tick(game.safeTime)
+  const gallery = new Gallery()
+  assert.ok(gallery.discover(game))
+  game.releaseSwimmer(0)
+  game.replayEnding()
+  assert.deepEqual(
+    game.crew.map((c) => c.id),
+    [8, 10, 3],
+  )
+  const movie = new Gallery(gallery.save()).play('rescue')!
+  movie.tick(finale.underwater + 1)
+  assert.deepEqual(
+    movie.crew.map((c) => c.id),
+    [10, 3, 10],
+  )
+  const arrivals = movie.crew.map(({ id }, i) => motion.tow(id, i, movie.elapsed, 0).arrive)
+  assert.ok(arrivals[0] > arrivals[2])
+  movie.tick(finale.rescueCut - movie.elapsed)
+  movie.tick(movie.safeTime)
+  assert.equal(movie.outcome, 'rescue')
 })

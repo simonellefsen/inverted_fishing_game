@@ -123,19 +123,38 @@ function build(id: number) {
   bake(body)
   if (part.children.length) {
     bake(part)
-    body.add(part)
   }
+  body.add(part)
   return { body, part }
 }
 
-export function rescueGear(scene: T.Scene) {
+// Duplicate catches need independent transforms but can share the baked meshes.
+const templates = new Map<number, ReturnType<typeof build>>()
+function copyGear(id: number) {
+  let template = templates.get(id)
+  if (!template) {
+    template = build(id)
+    templates.set(id, template)
+  }
+  const body = template.body.clone()
+  const part = body.children[template.body.children.indexOf(template.part)]
+  return { body, part }
+}
+export function rescueGear(scene: T.Object3D) {
   const root = group(scene)
-  const tools = new Map<number, ReturnType<typeof build>>()
-  function place(game: Game) {
-    const id = game.helperId
+  const tools = new Map<number, ReturnType<typeof copyGear>>()
+  function equip(
+    id: number,
+    drive: number,
+    progress: number,
+    gap: number,
+    angle: number,
+    scale = 1,
+    side = 1,
+  ) {
     let tool = tools.get(id)
     if (!tool) {
-      tool = build(id)
+      tool = copyGear(id)
       tools.set(id, tool)
     }
     const { body, part } = tool
@@ -143,15 +162,23 @@ export function rescueGear(scene: T.Scene) {
       root.clear()
       root.add(body)
     }
-    const drive = game.aidDrive
-    if (id === 2) part.rotation.z = game.rescue * Math.PI * 4
+    if (id === 2) part.rotation.z = progress * Math.PI * 4
     if (id === 3) part.scale.setScalar(0.58 + drive * 0.54)
     if (id === 7) part.scale.setScalar(0.65 + drive * 0.65)
     if (id === 10) part.rotation.z = (-drive * Math.PI) / 2
     if (id === 11) part.rotation.z = (drive - 0.5) * 1.8
-    root.rotation.z = game.aidLift * 1.35 - 0.12 * drive
-    root.scale.x = game.aidGap / width
-    return v(game.aidGap, 0, 0).applyQuaternion(root.quaternion)
+    root.rotation.z = angle
+    root.scale.set((side * scale * gap) / width, scale, scale)
+    return v(side * scale * gap, 0, 0).applyQuaternion(root.quaternion)
   }
-  return { root, place }
+  function place(game: Game) {
+    return equip(
+      game.helperId,
+      game.aidDrive,
+      game.rescue,
+      game.aidGap,
+      game.aidLift * 1.35 - 0.12 * game.aidDrive,
+    )
+  }
+  return { root, place, equip }
 }

@@ -1,5 +1,5 @@
 Package {
     name: "fishing"
     version: "0.1.0"
-    ffi: Ffi { symbols: ["advance", "rules", "unlock", "pursuit", "crew", "tank", "head", "limb", "angler", "grip", "swim", "cast", "pull", "breach", "snag", "sever", "scatter", "shore", "mountain", "cloud", "spray", "droplets"] }
+    ffi: Ffi { symbols: ["advance", "rules", "unlock", "pursuit", "crew", "tow", "tank", "head", "limb", "angler", "grip", "swim", "cast", "pull", "breach", "snag", "sever", "scatter", "shore", "mountain", "cloud", "spray", "droplets"] }
 }

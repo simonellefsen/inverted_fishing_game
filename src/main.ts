@@ -643,7 +643,36 @@ function draw(now: number) {
 }
 renderer.setAnimationLoop(draw)
 
+// The same captions follow the recorded crew in the gallery and in live play.
+const returning = el('returning')
+let shownCrew: Game['crew'] | undefined
+let netTeam = false
+function crewCaption(round: Game) {
+  const escaping = round.stage === 'escape'
+  const visible =
+    round.crew.length > 0 &&
+    round.deep &&
+    (escaping || (round.stage === 'ending' && round.elapsed > finale.underwater + 0.48))
+  returning.hidden = !visible
+  if (!visible) return
+  const net = round.restoring && escaping && round.elapsed > 0.6
+  if (shownCrew === round.crew && netTeam === net) return
+  shownCrew = round.crew
+  netTeam = net
+  const team = net ? round.crew.slice(rescueCrewSize) : round.crew.slice(0, rescueCrewSize)
+  returning.replaceChildren(
+    ...team.map(({ id }) => {
+      const row = document.createElement('span')
+      const name = document.createElement('strong')
+      name.textContent = swimmers[id].name
+      row.append(name, swimmers[id].aid)
+      return row
+    }),
+  )
+}
+
 function renderWorld(round: Game, aspect = canvas.width / canvas.height) {
+  crewCaption(round)
   const deep = round.deep
   const world = deep ? underwater : dock
   world.update(round, aspect)

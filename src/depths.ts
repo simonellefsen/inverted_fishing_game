@@ -325,6 +325,7 @@ export function depths(angler: Quarry) {
         }
         camera.position.y += 1.92 * flee
       }
+      if (assisted) angler.friends.tow(game.crew, elapsed, age, formation)
       angler.update(t, 0, 0, false, level, 1, 1)
       angler.rig.visible = rush < 0.54
       root.position.z = mix(root.position.z, camera.position.z - 1.42 * scale, rush)
@@ -335,7 +336,7 @@ export function depths(angler: Quarry) {
       if (assisted) {
         angler.friends.dive(game.crew, t, elapsed, age, angler.cutPoint)
         const arrival = fade(elapsed, finale.underwater, finale.rescueCut - 0.26)
-        camera.position.z += Math.max(0.58, 4.95 / aspect - camera.position.z) * arrival
+        camera.position.z += Math.max(0.58, 5.65 / aspect - camera.position.z) * arrival
         camera.position.x -= 0.28 * arrival + 0.28 * path.recoil * narrow
         light.intensity += 1.74 * arrival
       }
