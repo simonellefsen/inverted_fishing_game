@@ -423,7 +423,7 @@ function ui(deep: boolean) {
   const labels = {
     ready: tapping ? 'Tap to cast' : 'Hold to cast',
     power: tapping ? 'Tap to release' : 'Release to cast',
-    flight: game.perfect ? 'Perfect cast!' : 'Casting…',
+    flight: game.perfect ? 'Perfect cast!' : game.flop ? 'Flop!' : 'Casting…',
     sink: 'Wait for a bite…',
     bite: tapping ? 'Tap to hook!' : 'Hook!',
     reel: tapping
@@ -472,19 +472,24 @@ function ui(deep: boolean) {
     el('label').textContent = label
     el('announcement').textContent = label
   }
-  const hint = reel
-    ? game.slackWarning
-      ? 'Hurry, the line is going slack!'
-      : warning
-        ? held
-          ? 'The line is too tight!'
-          : 'Let tension fall'
-        : tapping
-          ? held
-            ? 'Reeling in…'
-            : 'Ready to reel'
-          : 'Release to lower tension'
-    : ''
+  const hint =
+    (stage === 'flight' || stage === 'sink') && game.perfect
+      ? 'Start 30% reeled in'
+      : (stage === 'flight' || stage === 'sink') && game.flop
+        ? 'Quick bite, no head start'
+        : reel
+          ? game.slackWarning
+            ? 'Hurry, the line is going slack!'
+            : warning
+              ? held
+                ? 'The line is too tight!'
+                : 'Let tension fall'
+              : tapping
+                ? held
+                  ? 'Reeling in…'
+                  : 'Ready to reel'
+                : 'Release to lower tension'
+          : ''
   if (el('hint').textContent !== hint) el('hint').textContent = hint
   const world = el('game')
   world.classList.toggle('danger', warning || bite)
@@ -499,8 +504,20 @@ function ui(deep: boolean) {
   if (helping) {
     const name = swimmers[game.helperId].name
     const saved = stage === 'rescued'
-    const status = saved ? name + ' saved them!' : name + ' is helping!'
-    const info = saved ? '' : game.rescue > 0 ? 'Reel to stop the rescue' : 'Slack lets them escape'
+    const status = saved
+      ? name + ' saved them!'
+      : name + (game.legPull ? ' grabs a leg!' : ' grabs a hand!')
+    const info = saved
+      ? ''
+      : game.rescue > 0
+        ? 'Reel to stop the rescue'
+        : game.aggressive
+          ? game.fighting
+            ? 'Hard pull! Ease off'
+            : 'Brace for a hard pull'
+          : game.legPull
+            ? 'Slack costs extra distance'
+            : 'Slack lets them escape'
     if (el('rescuer').textContent !== status) el('rescuer').textContent = status
     if (el('rescueHint').textContent !== info) el('rescueHint').textContent = info
     el('rescueFill').style.transform = 'scaleX(' + game.rescue + ')'
@@ -571,7 +588,15 @@ function ui(deep: boolean) {
   }
   if (reel || power || bite) {
     const fill = reel ? tension : power ? game.power : 1 - game.elapsed / game.biteWindow
-    el('meterName').textContent = reel ? 'Line tension' : power ? 'Cast power' : 'Bite!'
+    el('meterName').textContent = reel
+      ? 'Line tension'
+      : power
+        ? game.flop
+          ? 'Too weak'
+          : game.perfect
+            ? 'Perfect!'
+            : 'Cast power'
+        : 'Bite!'
     el('meterValue').textContent = power
       ? game.distance.toFixed(1) + ' m'
       : reel

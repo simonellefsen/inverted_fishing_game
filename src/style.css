@@ -298,6 +298,11 @@ svg {
   background: #76fd95a6;
   border-inline: 2px solid #cdff84;
 }
+.zone.weak {
+  inset: 0 82% 0 0;
+  background: #f04e50a6;
+  border-color: #ff8c73;
+}
 #haul {
   height: 7px;
   margin-top: 8px;

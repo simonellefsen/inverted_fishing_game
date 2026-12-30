@@ -20,7 +20,7 @@ export function workload() {
     g.tick(flightTime)
   }
   cast(dive, 0.5)
-  cast(fight, 0.75)
+  cast(fight, 0.9)
   fight.tick(diveTime)
   fight.press()
   let step = 0

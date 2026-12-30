@@ -377,6 +377,15 @@ export class Simulation {
   get safeTime() {
     return this.f[F.safe_time]
   }
+  get flop() {
+    return this.u[U.flop] !== 0
+  }
+  get legPull() {
+    return this.u[U.legs] !== 0
+  }
+  get aggressive() {
+    return this.u[U.fierce] !== 0
+  }
   get perfect() {
     return this.u[U.perfect] !== 0
   }

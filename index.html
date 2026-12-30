@@ -246,6 +246,7 @@
           <div id="reading"><span id="meterName"></span><span id="meterValue"></span></div>
           <div class="track">
             <div id="bar"></div>
+            <div class="zone weak"></div>
             <div class="zone"></div>
           </div>
           <div id="haul" class="track" hidden><div id="progress"></div></div>
@@ -334,24 +335,22 @@
             ><input type="checkbox" id="toggleTap" /> Use tap controls</label
           >
           <ol id="tapping" hidden>
-            <li><b>Tap to cast.</b> Tap again when the bar reaches green.</li>
+            <li><b>Tap to cast.</b> Tap again in green to start 30% reeled in.</li>
             <li><b>Tap to hook</b> when the lure dips. Reeling starts immediately.</li>
             <li>
               <b>Tap to ease</b> when the line pulls. Tap again to reel as soon as the warning clears.
             </li>
           </ol>
           <ol id="holding">
-            <li>
-              <b>Hold to cast.</b> Release in the green zone for a heavier catch and an easier fight.
-            </li>
+            <li><b>Hold to cast.</b> Release in the green zone to start 30% reeled in.</li>
             <li><b>Wait for “Hook!”</b> Press when the lure dips.</li>
             <li>
               <b>Hold to reel.</b> Let go to ease tension before the line snaps. Watch for sudden pulls!
             </li>
           </ol>
           <p id="helpTip">
-            Other swimmers may help. Leave the line slack to let them complete a rescue. You can also
-            release swimmers from the glass tank.
+            Red casts give you less time to hook. Helpers grab hands or legs. Ease off on hard pulls,
+            then reel to stop the rescue.
           </p>
           <button class="primary" id="resume">Resume</button>
           <button class="secondary" id="toMenu">Main menu</button>

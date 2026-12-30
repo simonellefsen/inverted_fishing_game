@@ -15,7 +15,7 @@ let steps = 0
 let catches = 0
 let results = []
 const keys =
-  'clock elapsed stage power tension slack rescue dread distance perfect biteWindow held fighting help cutStart cutEnd canCut progress loss cutAt safeTime surfaceTime catchesToday finished outcome finalCatch allFree lastChoice savedEscape restoring tankCount'.split(
+  'elapsed stage power dread distance perfect held fighting help cutStart cutEnd canCut loss cutAt safeTime surfaceTime catchesToday finished outcome finalCatch allFree lastChoice savedEscape restoring tankCount'.split(
     ' ',
   )
 for (const hz of [30, 60, 120])
@@ -45,6 +45,9 @@ for (const hz of [30, 60, 120])
                 steps,
               }),
             )
+        if (!b.flop) assert.equal(a.biteWindow, b.biteWindow)
+        if (a.stage === 'ready')
+          for (const k of ['tension', 'progress', 'slack', 'rescue']) assert.equal(a[k], b[k])
         const threshold = a.held ? (a.fighting ? 0.48 : 0.68) : a.fighting ? 0.18 : 0.33
         assert.equal(b.warning, a.stage === 'reel' && a.tension > threshold)
         assert.equal(
@@ -80,14 +83,21 @@ for (const hz of [30, 60, 120])
         call('tick', [0.11, 0.26, 0.41, 0.62, 0.728, 0.82, 0.95][n] / 0.82)
         call(release)
         until('bite')
-        call(press)
-        let remaining = 12 * hz
-        while (a.stage === 'reel' && --remaining) {
-          if (a.held && (a.fighting || a.tension > 0.66)) call(release)
-          else if (!a.held && !a.fighting && a.tension < 0.3) call(press)
-          next()
+        // Cast bonuses and helper tactics intentionally change fight length.
+        // Apply the same controller to each version and rejoin at landing.
+        for (const game of [a, b]) {
+          game[press]()
+          let remaining = 12 * hz
+          while (game.stage === 'reel' && --remaining) {
+            const limit = game.held ? (game.fighting ? 0.48 : 0.68) : game.fighting ? 0.18 : 0.33
+            if (game === b) assert.equal(b.warning, b.tension > limit)
+            if (game.held && (game.fighting || game.tension > 0.66)) game[release]()
+            else if (!game.held && !game.fighting && game.tension < 0.3) game[press]()
+            game.tick(dt)
+          }
+          assert.equal(game.stage, 'land')
+          assert.equal(game.progress, 1)
         }
-        assert.equal(a.stage, 'land')
         until('caught')
         catches++
         if ((outcome === 'rescue' && n < 3) || (outcome === 'restored' && n < 6))

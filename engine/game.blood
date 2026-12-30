@@ -63,6 +63,9 @@ pub struct Round {
     choice: u32 = 0
     fighting: u32 = 0
     perfect: u32 = 0
+    flop: u32 = 0
+    legs: u32 = 0
+    fierce: u32 = 0
     outcome: Ending = .None
     save: Save = .None
     total: u32 = 0
@@ -102,6 +105,19 @@ priv fn cycle(t: f64, duration: f64) -> f64 {
 
 priv fn perfect(s: Round) -> bool {
     s.power >= 0.68 && s.power <= 0.86
+}
+
+priv fn flop(power: f64) -> bool {
+    power < 0.18
+}
+
+// Rescue tactics belong to the helper, not the swimmer on the hook.
+priv fn grabs_legs(id: u32) -> bool {
+    id == 2 || id == 4 || id == 5 || id == 6 || id == 9 || id == 10
+}
+
+priv fn aggressive(id: u32) -> bool {
+    id == 0 || id == 3 || id == 8 || id == 9 || id == 10
 }
 
 priv fn fighting(s: Round) -> bool {
@@ -155,7 +171,8 @@ priv fn describe(mut s: Round) {
     s.help = assistance(s)
     s.fighting = flag(fighting(s))
     s.perfect = flag(perfect(s))
-    s.bite_window = if perfect(s) { 2.45 } else { 1.75 }
+    s.flop = flag(flop(s.power))
+    s.bite_window = if perfect(s) { 2.45 } else if flop(s.power) { 1.1 } else { 1.75 }
     s.cut_start = r.cut_start
     s.cut_end = r.cut_end
     if s.touch != 0 {
@@ -174,6 +191,8 @@ priv fn describe(mut s: Round) {
     }
     s.distance = 4.0 + s.power * 11.0
     s.helper = (s.swimmer + 6 + s.today % 5) % 12
+    s.legs = flag(grabs_legs(s.helper))
+    s.fierce = flag(aggressive(s.helper))
     s.quote = if s.today < 2 { 0 } else { std.num.min(s.today - 1, 6) }
     s.last = flag(s.today >= r.catch_number)
     s.restoring = flag(s.crew == r.catch_number)
@@ -243,7 +262,7 @@ priv fn press(mut s: Round) {
         .Bite => {
             enter(mut s, .Reel)
             s.tension = 0.19
-            s.progress = 0.055
+            s.progress = if perfect(s) { 0.30 } else if flop(s.power) { 0.0 } else { 0.055 }
             s.held = 1
         },
         .Reel => { s.held = 1 },
@@ -276,11 +295,13 @@ priv fn release(mut s: Round) {
 }
 
 priv fn reel(mut s: Round, dt: f64) {
+    let joined = assistance(s) == 1.0
+    let fierce = joined && aggressive(s.helper)
     if s.held != 0 {
         let fight = fighting(s)
-        let tension = if fight { 0.95 } else { 0.37 + (0.45 - 0.37) * s.power }
+        let tension = if fight && fierce { 1.32 } else if fight { 0.95 } else { 0.37 + (0.45 - 0.37) * s.power }
         let speed: f64 = if perfect(s) { 0.36 } else { 0.29 }
-        let drag: f64 = if fight { 0.45 } else { 1.0 }
+        let drag: f64 = if fight && fierce { 0.12 } else if fight { 0.45 } else { 1.0 }
         s.tension += dt * tension
         s.progress += dt * speed * drag
         s.slack = 0.0
@@ -291,11 +312,14 @@ priv fn reel(mut s: Round, dt: f64) {
     }
 
     // A swimmer needs sustained slack to unhook a friend.
-    if assistance(s) == 1.0 {
+    if joined {
         let pulling = s.held == 0 && s.tension < 0.18
-        let speed: f64 = if pulling { 0.69 } else { -1.45 }
+        let speed: f64 = if !pulling { -1.45 } else if fierce { 0.90 } else { 0.58 }
         s.rescue = clamp(s.rescue + dt * speed)
-        if pulling { s.progress = std.f64.max(0.0, s.progress - dt * 0.06) }
+        if pulling {
+            let pull: f64 = if grabs_legs(s.helper) { 0.16 } else { 0.06 }
+            s.progress = std.f64.max(0.0, s.progress - dt * pull)
+        }
     }
     if s.rescue >= 1.0 { enter(mut s, .Rescued) }
     else if s.tension >= 1.0 { lose(mut s, .Snapped) }

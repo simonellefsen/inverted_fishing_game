@@ -4,6 +4,8 @@ Blood runs the fishing simulation in WebAssembly. Look for the **Blood WASM** ba
 
 You’re a fish with a bucket hat, a sunny spot on the dock, and a very sharp hook. Twelve people are swimming in the lake.
 
+Creative credit goes to YouTuber [Bijan Bowen](https://www.youtube.com/@Bijanbowen) for the original idea behind Inverse Fishing.
+
 ![A grinning orange angler beside a glass tank on a sunny dock](docs/assets/dock.png)
 
 ## 1. Play
@@ -31,11 +33,11 @@ Launch the game online once from the home screen so it can cache the game for of
 
 **With a mouse or keyboard**, hold the primary mouse button or **Space**. Use the same control for the whole round.
 
-1. **Cast.** Release in the green zone for a heavier catch and a longer bite window. Try short, medium, and long casts to find different swimmers.
+1. **Cast.** Release in green for a perfect cast. You get a heavier catch, more time to hook, a 30% head start and faster reeling. A flop in the red zone starts at zero with a short bite window. Aim just past red for a short cast. Try short, medium, and long casts to find different swimmers.
 2. **Wait.** Let the lure sink. Press when **Hook!** appears.
 3. **Reel.** Hold to pull the swimmer in. Release when the tension rises or the swimmer fights back. The blue bar tracks your progress. Leave the line slack for too long and the swimmer gets away.
 
-On the first catch and every other catch that day, a second swimmer reaches for the hooked swimmer’s hand. If the line goes slack, the rescue meter starts filling. Reel to interrupt the rescue or let the pair swim away. Rescues don’t count as catches.
+On the first catch and every other catch that day, a second swimmer joins the fight. Pearl grabs a hand. Gil pulls on a leg, costing you extra distance if you let the line go slack. Fierce helpers like Finn and Marina yank harder during struggles and free their friends faster. If the line goes slack, the rescue meter starts filling. Reel to interrupt the rescue or let the pair swim away. Rescues don’t count as catches.
 
 Tap the **glass tank** on the dock or the tank icon to see the last seven catches. Use the arrows to browse older catches. Choose **Release** beside a name to let that swimmer go. Their entry stays in your log and still counts toward the seventh catch. Each release fills a heart, up to three per in-game day. Swimmers from older pages count toward the three hearts. After that, the tank shows how many of the current round’s seven catches are free.
 
@@ -131,7 +133,7 @@ The compiled module and its memory layout are checked into [engine.generated.ts]
 1. Put [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26), a wasm32-capable Clang and `wasm-ld` on your PATH.
 2. Run `npm run blood` to test, check, lint and compile for `wasm32-unknown-unknown`. The [build script](scripts/blood.mjs) reads the compiler's C header for field offsets and enum values. It leaves the raw module and header in `output/blood/`.
 3. Run `npm test`, `npm run check` and `npm run build`. Commit the updated source and generated module together.
-4. In a checkout with the original Git history, run `npm run compare` to replay the same inputs through the original engine at `aed9163` and this one. It compares all four outcomes with touch and hold controls at 30, 60 and 120 Hz. The original had six swimmers, so the comparison checks casting zones and release decisions instead of matching individual swimmers and their measurements.
+4. In a checkout with the original Git history, run `npm run compare` to replay the same casts and decisions through the original engine at `aed9163` and this one. It compares all four outcomes with touch and hold controls at 30, 60 and 120 Hz. The two versions reel independently using the same tension strategy because fight durations now differ. The original had six swimmers, so the comparison checks casting zones and release decisions instead of matching individual swimmers and their measurements.
 
 ## 4. Host on Render
 
@@ -139,7 +141,7 @@ The [Blueprint](render.yaml) defines the primary `fishing-inversion` static site
 
 ## 5. Development
 
-The game uses Blood, WebAssembly, TypeScript, Three.js, Web Audio, and Vite. The characters, scenery and water shaders are generated in the browser. [Web Audio](src/audio.ts) mixes synthesized cues with [four short casting and water effects](src/sounds) created with Sound, edited and bundled in the HTML for offline play. The [transcribed brief](docs/assets/screenshot-transcript.md) is preserved separately.
+The game uses Blood, WebAssembly, TypeScript, Three.js, Web Audio, and Vite. The characters, scenery and water shaders are generated in the browser. [Web Audio](src/audio.ts) mixes synthesized cues with [four short casting and water effects](src/sounds) created with Sound, edited and bundled in the HTML for offline play.
 
 - [The simulation](engine/game.blood) handles input, casting, reeling, rescues and ending transitions. [Shared rules](engine/rules.blood) define measurements, timing and gallery unlocks.
 - [The journal](engine/journal.blood) handles landings, releases, returning crews and saved days. [Lake encounters](engine/lake.blood) determine how close the swimmers and creature come.

@@ -746,3 +746,51 @@ test('the lake returns to daylight after surfacing', () => {
   assert.equal(g.rise, 0)
   assert.equal(g.canInspect, true)
 })
+
+test('flop, short and perfect casts have distinct bite windows and head starts', () => {
+  const flop = bite(0.1),
+    short = bite(0.25),
+    perfect = bite(0.75)
+  assert.equal(flop.flop, true)
+  assert.equal(short.flop, false)
+  assert.equal(short.catch.id, flop.catch.id)
+  assert.ok(flop.biteWindow < short.biteWindow && short.biteWindow < perfect.biteWindow)
+  for (const g of [flop, short, perfect]) g.press()
+  assert.deepEqual([flop.progress, short.progress, perfect.progress], [0, 0.055, 0.3])
+})
+
+test('leg pulls take distance and fierce rescuers tug harder and escape sooner', () => {
+  const gil = bite(0.25),
+    pearl = bite(0.5),
+    finn = bite(0.75)
+  const games = [gil, pearl, finn]
+  assert.deepEqual(
+    games.map((g) => swimmers[g.helperId].name),
+    ['Gil', 'Pearl', 'Finn'],
+  )
+  assert.deepEqual(
+    games.map((g) => g.legPull),
+    [true, false, false],
+  )
+  assert.deepEqual(
+    games.map((g) => g.aggressive),
+    [false, false, true],
+  )
+  const pulls = games.map((g) => {
+    g.press()
+    for (let i = 0; i < 90; i++) g.tick(1 / 60)
+    assert.equal(g.stage, 'reel')
+    const tension = g.tension
+    g.tick(0.08)
+    const surge = g.tension - tension
+    g.release()
+    for (let i = 0; i < 75; i++) g.tick(1 / 60)
+    assert.equal(g.stage, 'reel')
+    const progress = g.progress
+    g.tick(0.2)
+    return { surge, loss: progress - g.progress }
+  })
+  assert.ok(pulls[2].surge > pulls[1].surge)
+  assert.ok(pulls[0].loss > pulls[1].loss)
+  assert.ok(finn.rescue > pearl.rescue)
+})

@@ -268,6 +268,8 @@ export function depths(angler: Quarry) {
     )
     // Fit both outstretched swimmers on a portrait screen and follow the tow.
     camera.position.x -= (0.36 * (1 - narrow) + 0.12) * help + 1.12 * away
+    // Leave room above the reel controls for a rescuer diving to the ankle.
+    if (game.legPull) camera.position.y -= 0.44 * help
     camera.position.z += 0.41 * help + 0.65 * away
     camera.position.z += Math.max(0, 5.08 / aspect - camera.position.z) * help
     // More camera distance on narrow screens should not bury the hands in fog.
@@ -366,6 +368,8 @@ export function depths(angler: Quarry) {
       grip,
       reach,
       saved ? fade(elapsed, 0, 0.78) : 0,
+      Number(game.legPull),
+      Number(game.aggressive),
     )
     const { hook_x: x, hook_y: y } = swim
     hook.position.set(x, y, 0)
@@ -381,13 +385,15 @@ export function depths(angler: Quarry) {
     victim.pose(game.swimmerId, t, panic, reeling)
     if (reeling) victim.gripHook(v(x, y - 0.56 * hook.scale.y, 0.055))
     if (helper.root.visible) {
-      // A second swimmer dives in from the left, takes the free hand
-      // and tows both swimmers out together if the line goes slack.
       helper.pose(game.helperId, t + 0.78, 1)
       helper.root.rotation.set(0, 0.26, swim.helper_roll)
       helper.root.position.set(0, 0, 0)
-      const join = victim.reach(-1, grip).sub(helper.reach(1, grip))
-      helper.root.position.set(-4.4, -0.78, -1.16).lerp(join, help)
+      // Anchor the palm to the moving shin or free hand, even during the tow.
+      const anchor = game.legPull
+        ? victim.legs[0].knee.localToWorld(v(0, -0.28, 0))
+        : victim.reach(-1, grip)
+      const join = anchor.sub(helper.reach(1, grip))
+      helper.root.position.set(-4.4, game.legPull ? -2.2 : -0.78, -1.16).lerp(join, help)
     }
     bits.position.y = sin(t * 0.72) * 0.44
     bits.position.z = -1.42

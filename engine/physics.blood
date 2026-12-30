@@ -35,8 +35,9 @@ pub fn cast(mut out: CastPose, t: f64, power: f64, elapsed: f64, stage: Stage, f
     out.offset_x = 0.14 * std.f64.sin(t * 1.52)
     let fraction = clamp(elapsed / rules.flight)
     out.travel = fade(fraction, 0.0, 1.0)
-    // Constant downward acceleration, apex two world units above the flight path.
-    out.arc = 8.0 * fraction * (1.0 - fraction)
+    // A weak flick barely lifts the lure above its flight path.
+    let height: f64 = if flop(power) { 2.0 } else { 8.0 }
+    out.arc = height * fraction * (1.0 - fraction)
     out.x = mix(out.target_x, -0.042 + 0.063 * std.f64.sin(t * 3.0), lift) + 1.37 * drop
     out.y = mix(0.03, 2.56 + 0.07 * std.f64.cos(t * 5.0), lift) + std.f64.sin(3.141592653589793 * lift) * 1.71 - 3.12 * drop * drop
     out.z = mix(-4.0 - power * 11.0, 0.44, lift) - 1.62 * drop
