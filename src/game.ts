@@ -8,6 +8,9 @@ export const swimmers = [
   {
     name: 'Milo',
     job: 'Lifeguard',
+    aid: 'Ring tow',
+    aidTip: 'The life ring tows faster as the rescue meter fills.',
+    aidHint: 'Stop the tow early',
     style: 'Rescue kick',
     difficulty: 'Medium',
     tip: 'Two quick kicks, then a glide. Reel after the second kick.',
@@ -19,6 +22,9 @@ export const swimmers = [
   {
     name: 'June',
     job: 'Park ranger',
+    aid: 'Throw line',
+    aidTip: 'Her rope catches at higher tension than other rescues.',
+    aidHint: 'Keep a little tension',
     style: 'Trail patrol',
     difficulty: 'Easy',
     tip: 'One gentle pull per patrol. Reel during the long pauses.',
@@ -30,6 +36,9 @@ export const swimmers = [
   {
     name: 'Arthur',
     job: 'Retired angler',
+    aid: 'Pocket reel',
+    aidTip: 'He reels in a leg when the line goes completely loose.',
+    aidHint: 'Avoid full slack',
     style: 'Counterstrike',
     difficulty: 'Medium',
     tip: 'He uses tension against you. Ease early before his counter.',
@@ -41,6 +50,9 @@ export const swimmers = [
   {
     name: 'Bea',
     job: 'Dive instructor',
+    aid: 'Lift bag',
+    aidTip: 'The bag lifts her friend and deflates slowly when you reel.',
+    aidHint: 'Reel to deflate the bag',
     style: 'Deep dive',
     difficulty: 'Hard',
     tip: 'She dives for almost a second. Reel as she surfaces.',
@@ -52,6 +64,9 @@ export const swimmers = [
   {
     name: 'Otis',
     job: 'Boat builder',
+    aid: 'Raft lever',
+    aidTip: 'Each tilt of his plank costs extra distance on a loose line.',
+    aidHint: 'Reel before the raft lifts',
     style: 'Anchor drag',
     difficulty: 'Hard',
     tip: 'He braces against the line. Expect slow progress even between pulls.',
@@ -63,6 +78,9 @@ export const swimmers = [
   {
     name: 'Nina',
     job: 'Lake biologist',
+    aid: 'Kelp sling',
+    aidTip: 'Her kelp pulls hardest as it stretches in the current.',
+    aidHint: 'Watch the kelp stretch',
     style: 'Current test',
     difficulty: 'Medium',
     tip: 'A quick dart tests the current before a longer burst.',
@@ -74,6 +92,9 @@ export const swimmers = [
   {
     name: 'Gil',
     job: 'Businessman',
+    aid: 'Buyout',
+    aidTip: 'The heavy briefcase steals the most distance at first.',
+    aidHint: 'Keep it taut early',
     style: 'Bluff',
     difficulty: 'Easy',
     tip: 'His opening bid is his strongest. Wait it out.',
@@ -86,6 +107,9 @@ export const swimmers = [
   {
     name: 'Pearl',
     job: 'Nurse',
+    aid: 'Pulse check',
+    aidTip: 'Her monitor beats twice, then rests. Slack is safest during the rest.',
+    aidHint: 'Watch for two heartbeats',
     style: 'Pulse',
     difficulty: 'Easy',
     tip: 'Her heartbeat sets a gentle rhythm. Reel between pulses.',
@@ -98,6 +122,9 @@ export const swimmers = [
   {
     name: 'Finn',
     job: 'Firefighter',
+    aid: 'Hose pull',
+    aidTip: 'He tightens the hose in bursts, adding strain during surges.',
+    aidHint: 'Ease on strong surges',
     style: 'Hose haul',
     difficulty: 'Expert',
     tip: 'Two heavy hauls. Leave room for the harder second pull.',
@@ -110,6 +137,9 @@ export const swimmers = [
   {
     name: 'Marina',
     job: 'Athlete',
+    aid: 'Relay',
+    aidTip: 'Her baton pulls harder as you near the dock.',
+    aidHint: 'Save room for a late surge',
     style: 'Final sprint',
     difficulty: 'Expert',
     tip: 'Her sprints hit harder after 65% reeled. Keep tension low.',
@@ -122,6 +152,9 @@ export const swimmers = [
   {
     name: 'Ray',
     job: 'Engineer',
+    aid: 'Ratchet',
+    aidTip: 'His winch holds its gains. Reel steadily to unwind it.',
+    aidHint: 'Reel steadily to unwind',
     style: 'Ratchet',
     difficulty: 'Hard',
     tip: 'Short, evenly spaced jolts. Reel between clicks.',
@@ -134,6 +167,9 @@ export const swimmers = [
   {
     name: 'Coral',
     job: 'Professor',
+    aid: 'Pendulum',
+    aidTip: 'She frees her friend fastest on the right swing.',
+    aidHint: 'Watch the right swing',
     style: 'Pop quiz',
     difficulty: 'Medium',
     tip: 'A long pause, a gentle tug, then a much stronger follow-up.',

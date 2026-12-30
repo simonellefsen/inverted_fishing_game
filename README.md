@@ -39,7 +39,7 @@ Launch the game online once from the home screen so it can cache the game for of
 
 Each profession has its own [fighting style](engine/fights.blood). **Brace** gives you 0.32 seconds of notice before a **Surge**. Follow the tension warning to ease off, then reel during the **Lull**. Milo kicks twice before gliding. Arthur pulls harder against a tight line. Marina saves her strongest sprints for the final 35%. After a catch, open **Collection** to see that swimmer’s difficulty and a tip for next time.
 
-On the first catch and every other catch that day, a second swimmer joins the fight. Pearl grabs a hand. Gil pulls on a leg, costing you extra distance if you let the line go slack. Fierce helpers like Finn and Marina yank harder during struggles and free their friends faster. If the line goes slack, the rescue meter starts filling. Reel to interrupt the rescue or let the pair swim away. Rescues don’t count as catches.
+On the first catch and every other catch that day, a second swimmer joins the fight. Each helper brings a different [rescue technique](engine/aid.blood). Pearl’s pulse monitor beats twice and rests. Ray’s winch holds onto rescue progress. Gil’s briefcase is heaviest at first. Watch the gear and the tip above the rescue meter for the right time to counter. If the line goes slack, the rescue meter starts filling. Reel to interrupt the rescue or let the pair swim away. Rescues don’t count as catches.
 
 Tap the **glass tank** on the dock or the tank icon to see the last seven catches. Use the arrows to browse older catches. Choose **Release** beside a name to let that swimmer go. Their entry stays in your log and still counts toward the seventh catch. Each release fills a heart, up to three per in-game day. Swimmers from older pages count toward the three hearts. After that, the tank shows how many of the current round’s seven catches are free.
 
@@ -53,7 +53,7 @@ You can pause the ending using the pause button or **Esc**. Choose **Replay endi
 
 ### Swimmer collection
 
-Open **Collection** on the main menu or **View collection** in the catch tank. Each silhouette turns into a portrait when you land that swimmer. Tap a portrait to see the animated swimmer, their profession, a line of dialogue and the measurements of your longest catch. Seeing a helper in the water leaves their portrait locked.
+Open **Collection** on the main menu or **View collection** in the catch tank. Each silhouette turns into a portrait when you land that swimmer. Tap a portrait to see the animated swimmer, their profession, fighting style, rescue technique, a line of dialogue and the measurements of your longest catch. Seeing a helper in the water leaves their portrait locked.
 
 The collection automatically includes existing catches, even released ones. Releasing swimmers and starting a new game keep your discoveries. The collection is saved in this browser alongside the endings gallery when local storage is available.
 

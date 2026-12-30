@@ -380,6 +380,15 @@ export class Simulation {
   get flop() {
     return this.u[U.flop] !== 0
   }
+  get aidGap() {
+    return this.f[F.aid_gap]
+  }
+  get aidLift() {
+    return this.f[F.aid_lift]
+  }
+  get aidDrive() {
+    return this.f[F.aid_drive]
+  }
   get legPull() {
     return this.u[U.legs] !== 0
   }

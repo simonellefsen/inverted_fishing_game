@@ -504,24 +504,10 @@ function ui(deep: boolean) {
   const helping = game.help > 0
   el('rescue').hidden = !helping
   if (helping) {
-    const name = swimmers[game.helperId].name
+    const person = swimmers[game.helperId]
     const saved = stage === 'rescued'
-    const status = saved
-      ? name + ' saved them!'
-      : game.help < 1
-        ? name + ' swims in!'
-        : name + (game.legPull ? ' grabs a leg!' : ' grabs a hand!')
-    const info = saved
-      ? ''
-      : game.rescue > 0
-        ? 'Reel to stop the rescue'
-        : game.aggressive
-          ? game.fighting && game.help === 1
-            ? 'Extra strain on the line'
-            : 'Strong rescuer'
-          : game.legPull
-            ? 'Slack costs extra distance'
-            : 'Slack lets them escape'
+    const status = saved ? person.name + ' saved them!' : person.name + ' · ' + person.aid
+    const info = saved ? '' : game.rescue > 0 && !warning ? 'Reel to stop the rescue' : person.aidHint
     if (el('rescuer').textContent !== status) el('rescuer').textContent = status
     if (el('rescueHint').textContent !== info) el('rescueHint').textContent = info
     el('rescueFill').style.transform = 'scaleX(' + game.rescue + ')'

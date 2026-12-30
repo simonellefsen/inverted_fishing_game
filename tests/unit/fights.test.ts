@@ -4,12 +4,13 @@ import { Game, swimmers, flightTime, diveTime } from '../../src/game.ts'
 
 // Select the next swimmer via real zone history. A new morning lets us
 // exercise the same swimmer both with a helper and entirely alone.
-function hook(id: number, touch: boolean, assisted: boolean) {
+function hook(id: number, touch: boolean, assisted: boolean, today = 0) {
   const zone = id % 3
   const ids = [zone, zone + 6, zone + 3, zone + 9]
   const previous = ids.slice(0, ids.indexOf(id))
   const log = previous.map((id) => ({ id, length: 21, mass: 202 }))
-  if (!assisted) log.push({ id: (zone + 1) % 3, length: 23, mass: 215 })
+  for (let i = 0; i < (assisted ? today : 1); i++)
+    log.push({ id: (zone + 1) % 3, length: 23, mass: 215 })
   const game = new Game(log, previous.length)
   game.touch = touch
   const press = () => (touch ? game.tap() : game.press())
@@ -66,4 +67,54 @@ test('all professions can be landed by following the warnings with a reaction de
         })
         assert.ok(times[8] > times[1] * 1.5 && times[9] > times[1] * 1.5)
       }
+})
+
+test('every helper has a distinct rescue pattern and slack lets all 48 pairings escape', () => {
+  const patterns = new Set<string>()
+  const helpers = new Set<number>()
+  for (const today of [0, 2, 4, 6])
+    for (const id of swimmers.keys()) {
+      const { game: g, release } = hook(id, true, true, today)
+      const log = g.log.slice()
+      assert.notEqual(g.helperId, id)
+      helpers.add(g.helperId)
+      release()
+      const rates = []
+      for (let i = 0; i < 240 && g.stage === 'reel'; i++) {
+        g.tick(1 / 60)
+        if (g.help < 1) assert.equal(g.rescue, 0)
+        if (i === 100) {
+          const before = [g.rescue, g.aidGap, g.aidLift, g.aidDrive]
+          g.paused = true
+          g.tick(2)
+          assert.deepEqual([g.rescue, g.aidGap, g.aidLift, g.aidDrive], before)
+          g.paused = false
+        }
+        if (i >= 84 && i <= 133 && i % 6 === 0) rates.push(g.rescue.toFixed(4))
+      }
+      if (today === 0) patterns.add(rates.join(','))
+      assert.equal(g.stage, 'rescued', swimmers[g.helperId].name)
+      assert.deepEqual(g.log, log)
+    }
+  assert.equal(helpers.size, 12)
+  assert.equal(patterns.size, 12)
+  assert.equal(new Set(swimmers.map((s) => s.aid)).size, 12)
+})
+
+test('all rescue techniques can be countered on each assisted catch', () => {
+  for (const today of [0, 2, 4, 6])
+    for (const id of swimmers.keys()) {
+      const { game: g, press, release } = hook(id, false, true, today)
+      let reaction = 0
+      for (let frame = 0; frame < 1200 && g.stage === 'reel'; frame++) {
+        reaction = g.held === g.warning ? reaction + 1 : 0
+        if (reaction === 12) {
+          if (g.held) release()
+          else press()
+          reaction = 0
+        }
+        g.tick(1 / 60)
+      }
+      assert.equal(g.stage, 'land', swimmers[g.helperId].name)
+    }
 })

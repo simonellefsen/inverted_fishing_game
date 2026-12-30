@@ -1,3 +1,4 @@
+import { rescueGear } from './gear'
 import { motion } from './simulation'
 import * as T from 'three'
 import {
@@ -180,6 +181,7 @@ export function depths(angler: Quarry) {
   const haunt = watcher(scene)
   const victim = swimmer(scene)
   const helper = swimmer(scene)
+  const gear = rescueGear(scene)
   const hook = lure(scene)
   const line = rod(scene, '#6d8793', [0, 0, 0], [0, 6, 0], 0.009)
   const rng = random(826)
@@ -247,6 +249,7 @@ export function depths(angler: Quarry) {
     const progress = reeling || saved ? game.progress : 0
     const { assist: help, tow: away, grip, dip, fear, reach, level, restoring: together } = game
     helper.root.visible = help > 0
+    gear.root.visible = helper.root.visible
     const bite = game.stage === 'bite'
     const night = fade(level, 0, 6)
     const monster = haunt(t, game.threat, aspect, level)
@@ -270,8 +273,9 @@ export function depths(angler: Quarry) {
     camera.position.x -= (0.36 * (1 - narrow) + 0.12) * help + 1.12 * away
     // Leave room above the reel controls for a rescuer diving to the ankle.
     if (game.legPull) camera.position.y -= 0.44 * help
+    camera.position.x -= 0.5 * game.aidGap * help
     camera.position.z += 0.41 * help + 0.65 * away
-    camera.position.z += Math.max(0, 5.08 / aspect - camera.position.z) * help
+    camera.position.z += Math.max(0, (5.08 + game.aidGap) / aspect - camera.position.z) * help
     // More camera distance on narrow screens should not bury the hands in fog.
     fog.density *= Math.min(1, 5.6 / camera.position.z)
     camera.updateProjectionMatrix()
@@ -369,7 +373,8 @@ export function depths(angler: Quarry) {
       reach,
       saved ? fade(elapsed, 0, 0.78) : 0,
       Number(game.legPull),
-      Number(game.aggressive),
+      game.aidDrive,
+      game.aidLift,
       game.tug,
     )
     const { hook_x: x, hook_y: y } = swim
@@ -389,12 +394,15 @@ export function depths(angler: Quarry) {
       helper.pose(game.helperId, t + 0.78, 1)
       helper.root.rotation.set(0, 0.26, swim.helper_roll)
       helper.root.position.set(0, 0, 0)
-      // Anchor the palm to the moving shin or free hand, even during the tow.
+      // Keep the tool between the palm and its moving anchor through the tow.
       const anchor = game.legPull
         ? victim.legs[0].knee.localToWorld(v(0, -0.28, 0))
         : victim.reach(-1, grip)
-      const join = anchor.sub(helper.reach(1, grip))
+      const palm = helper.reach(1, grip)
+      const span = gear.place(game)
+      const join = anchor.sub(span).sub(palm)
       helper.root.position.set(-4.4, game.legPull ? -2.2 : -0.78, -1.16).lerp(join, help)
+      gear.root.position.copy(helper.root.position).add(palm)
     }
     bits.position.y = sin(t * 0.72) * 0.44
     bits.position.z = -1.42

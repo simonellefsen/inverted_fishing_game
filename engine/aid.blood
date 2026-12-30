@@ -1,0 +1,109 @@
+namespace fishing
+
+// The rescuer works independently of the hooked swimmer's fight rhythm.
+// rate fills the rescue meter on slack, decay drains it under pressure.
+// pull costs haul distance per second, strain adds tension during a surge.
+priv struct Aid {
+    rate: f64 = 0.6
+    decay: f64 = 1.45
+    pull: f64 = 0.06
+    strain: f64 = 0.0
+    slack: f64 = 0.18
+    gap: f64 = 0.32
+    lift: f64 = 0.0
+    drive: f64 = 0.0
+    legs: bool = false
+}
+
+priv fn pulse(t: f64, duration: f64) -> f64 {
+    0.5 - 0.5 * std.f64.cos(t * 6.283185307179586 / duration)
+}
+
+priv fn technique(s: Round) -> Aid {
+    let t = std.f64.max(0.0, s.elapsed - 1.4)
+    let loose = 1.0 - clamp(s.tension / 0.18)
+    match s.helper {
+        0 => { // Milo swims a life ring out, then tows harder as it fills.
+            let kick = pulse(t, 0.62)
+            Aid { rate: 0.72 + 0.42*s.rescue, strain: 0.28, drive: kick,
+                gap: 0.46, lift: 0.16*s.rescue + 0.05*kick }
+        },
+        1 => { // June's throw line catches even before the line goes fully slack.
+            let sweep = pulse(t, 1.63)
+            Aid { slack: 0.26, rate: 0.54, pull: 0.05 + 0.08*sweep,
+                gap: 0.68 - 0.28*sweep, drive: sweep }
+        },
+        2 => { // Arthur waits for a completely loose line to reel in the ankle.
+            Aid { legs: true, slack: 0.10, rate: 0.57 + 0.54*loose,
+                pull: 0.14, drive: loose, gap: 0.60 - 0.24*s.rescue }
+        },
+        3 => { // Bea inflates a buoyancy bag. It deflates slowly between dives.
+            Aid { rate: 0.78, decay: 0.64, strain: 0.25, gap: 0.41,
+                lift: 0.08 + 0.31*s.rescue, drive: s.rescue }
+        },
+        4 => { // Otis wedges a plank under a leg and levers back lost distance.
+            let lever = pulse(t, 1.18)
+            Aid { legs: true, rate: 0.52, pull: 0.14 + 0.18*lever,
+                gap: 0.54, lift: 0.22*lever, drive: lever }
+        },
+        5 => { // Nina rides a changing current, marked by the drifting kelp.
+            let current = pulse(t, 1.96)
+            Aid { legs: true, rate: 0.38 + 0.68*current, pull: 0.08 + 0.14*current,
+                gap: 0.38 + 0.18*current, lift: 0.1 - 0.22*current, drive: current }
+        },
+        6 => { // Gil drops a weighted briefcase. His initial bid soon weakens.
+            let bid = 1.0 - fade(t, 0.25, 1.25)
+            Aid { legs: true, rate: 0.50 + 0.48*bid, pull: 0.15 + 0.14*bid,
+                gap: 0.36, lift: -0.15*bid, drive: bid }
+        },
+        7 => { // Pearl gives two short pulses followed by a rest.
+            let beat = cycle(t, 1.22)
+            let heart = if beat < 0.68 { pulse(beat, 0.34) } else { 0.0 }
+            Aid { rate: 0.43 + 0.61*heart, pull: 0.04, gap: 0.28 + 0.08*heart,
+                lift: 0.08*heart, drive: heart }
+        },
+        8 => { // Finn hauls a fire hose in short bursts.
+            let haul = pulse(t, 0.86)
+            Aid { rate: 0.79 + 0.22*haul, strain: 0.24 + 0.14*haul,
+                gap: 0.56 - 0.24*haul, drive: haul, lift: -0.09*haul }
+        },
+        9 => { // Marina accelerates when the angler is close to landing her teammate.
+            let sprint = fade(s.progress, 0.38, 0.85)
+            Aid { legs: true, rate: 0.68 + 0.48*sprint, pull: 0.12 + 0.08*sprint,
+                strain: 0.20 + 0.14*sprint, gap: 0.35, drive: pulse(t, 0.46),
+                lift: -0.13*sprint }
+        },
+        10 => { // Ray's ratchet holds between strokes. Sustained reeling unwinds it.
+            let tooth = fade(cycle(t, 0.65), 0.22, 0.41)
+            Aid { legs: true, rate: 0.44 + 0.33*tooth, decay: 0.38,
+                pull: 0.11, strain: 0.24, gap: 0.46 - 0.12*tooth, drive: tooth }
+        },
+        _ => { // Coral times the release to every other swing of a pendulum.
+            let swing = pulse(t, 1.55)
+            let strike = fade(swing, 0.66, 0.96)
+            Aid { rate: 0.32 + 1.04*strike, gap: 0.43, drive: swing,
+                lift: 0.14*strike, pull: 0.04 + 0.08*strike }
+        },
+    }
+}
+
+test "the throw line catches before the pocket reel and the ratchet resists unwinding" {
+    let s = Round { helper: 1, elapsed: 2.0 }
+    let ranger = technique(s)
+    s.helper = 2
+    let angler = technique(s)
+    assert ranger.slack > angler.slack
+    s.helper = 10
+    assert technique(s).decay < ranger.decay
+}
+
+test "the relay gets faster near the dock while the opening bid fades" {
+    let s = Round { helper: 9, elapsed: 1.4 }
+    let early = technique(s)
+    s.progress = 0.9
+    assert technique(s).rate > early.rate
+    s.helper = 6
+    let bid = technique(s)
+    s.elapsed = 3.0
+    assert technique(s).pull < bid.pull
+}

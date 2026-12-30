@@ -1900,11 +1900,18 @@ blockquote {
   color: var(--gold);
   font-size: 18px;
 }
+#aidName {
+  display: block;
+  color: #86f1de;
+  margin-top: 8px;
+  font-size: 18px;
+}
+#aidTip,
 #styleTip {
   margin-top: 4px;
 }
 #profile #model {
-  width: min(100%, 34dvh);
+  width: min(100%, 29dvh);
 }
 @media (max-height: 500px) {
   #fightCue {
